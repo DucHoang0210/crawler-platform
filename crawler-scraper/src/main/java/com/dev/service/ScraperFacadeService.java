@@ -68,10 +68,21 @@ public class ScraperFacadeService {
             html = staticScraper.scrape(url);
         }
 
-        return new ScrapeOutput(html, htmlParser.parseData(html, effectiveSelectors));
+        return new ScrapeOutput(html, htmlParser.parseData(html, effectiveSelectors), config.isDynamic());
     }
 
-    public record ScrapeOutput(String html, Map<String, String> fields) {
+    /**
+     * Ép cào bằng trình duyệt (Playwright), dùng khi tải tĩnh không thấy giá.
+     */
+    public ScrapeOutput scrapeDynamic(String url) {
+        DomainConfig config = getDomainConfig(UrlUtils.extractDomain(url));
+        Map<String, String> effectiveSelectors = buildSelectorsFromConfig(config);
+        int timeout = config.getTimeoutMs() != null ? config.getTimeoutMs() : 5000;
+        String html = dynamicScraper.scrape(url, timeout, effectiveSelectors);
+        return new ScrapeOutput(html, htmlParser.parseData(html, effectiveSelectors), true);
+    }
+
+    public record ScrapeOutput(String html, Map<String, String> fields, boolean dynamic) {
     }
 
     private Map<String, String> buildSelectorsFromConfig(DomainConfig config) {
@@ -105,7 +116,7 @@ public class ScraperFacadeService {
     }
 
     /**
-     * Lấy cấu hình từ Cache -> DB -> Mặc định (Dynamic, vì phần lớn sàn TMĐT render bằng JS)
+     * Lấy cấu hình từ Cache -> DB -> Mặc định (tải tĩnh)
      */
     private DomainConfig getDomainConfig(String domain) {
         CachedConfig cached = configCache.get(domain);
@@ -117,8 +128,10 @@ public class ScraperFacadeService {
                 .orElseGet(() -> {
                     DomainConfig defaultConfig = new DomainConfig();
                     defaultConfig.setDomain(domain);
-                    defaultConfig.setDynamic(true);
-                    defaultConfig.setTimeoutMs(12000);
+                    // Mặc định tải tĩnh (nhanh, không cần trình duyệt); nếu không thấy giá,
+                    // GenericSelectorPriceScraper sẽ tự thử lại bằng Playwright.
+                    defaultConfig.setDynamic(false);
+                    defaultConfig.setTimeoutMs(5000);
                     return defaultConfig;
                 });
 

@@ -22,6 +22,13 @@ public record PriceResultResponse (
 
     boolean available,
 
-    ScrapeEvidence evidence
+    ScrapeEvidence evidence,
+
+    String productName
 ) {
+    /** Constructor cũ (không có tên sản phẩm), giữ để không phải sửa các scraper cũ. */
+    public PriceResultResponse(BigDecimal regularPrice, BigDecimal salePrice, BigDecimal effectivePrice,
+                               Boolean inStock, String promotionText, boolean available, ScrapeEvidence evidence) {
+        this(regularPrice, salePrice, effectivePrice, inStock, promotionText, available, evidence, null);
+    }
 }

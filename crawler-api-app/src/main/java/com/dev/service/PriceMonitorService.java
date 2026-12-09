@@ -84,7 +84,7 @@ public class PriceMonitorService {
         // 2. Chọn scraper (fallback: GenericSelectorPriceScraper)
         // =========================================
 
-        PriceScraper scraper = scraperRegistry.getScraper(listing.getPlatform());
+        PriceScraper scraper = scraperRegistry.getScraper(listing.getPlatform(), listing.getProductUrl());
 
         // =========================================
         // 3. Crawl
