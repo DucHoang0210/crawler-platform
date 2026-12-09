@@ -13,6 +13,9 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class WebhookConfigService {
 
+    /** Khớp với các AlertSender hiện có (TelegramAlertSender, ErpWebhookSender). */
+    public static final List<String> SUPPORTED_TYPES = List.of("TELEGRAM", "ERP");
+
     private final WebhookConfigRepository repository;
 
     public WebhookConfig create(
@@ -23,6 +26,13 @@ public class WebhookConfigService {
                 || request.getType().isBlank()) {
             throw new IllegalArgumentException(
                     "Webhook type is required"
+            );
+        }
+
+        String type = request.getType().trim().toUpperCase(Locale.ROOT);
+        if (!SUPPORTED_TYPES.contains(type)) {
+            throw new IllegalArgumentException(
+                    "Unsupported webhook type: " + type + ". Supported: " + SUPPORTED_TYPES
             );
         }
 

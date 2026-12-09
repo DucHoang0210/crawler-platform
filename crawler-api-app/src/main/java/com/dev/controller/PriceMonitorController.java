@@ -5,7 +5,9 @@ import com.dev.context.TenantContext;
 import com.dev.domain.PriceMonitorScheduleMode;
 import com.dev.domain.RecurrenceType;
 import com.dev.dto.SchedulePriceMonitorRequest;
+import com.dev.domain.PriceSnapshot;
 import com.dev.exception.RateLimitExceededException;
+import com.dev.repository.PriceSnapshotRepository;
 
 import com.dev.scheduler.PriceMonitorScheduler;
 
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.Duration;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.List;
 import java.util.Map;
 
 
@@ -38,6 +41,8 @@ public class PriceMonitorController {
             scheduler;
 
     private final RateLimitService rateLimitService;
+
+    private final PriceSnapshotRepository priceSnapshotRepository;
 
     // =========================================================
     // MANUAL RUN
@@ -90,8 +95,36 @@ public class PriceMonitorController {
                 listingId
         );
 
+        // Trả về snapshot mới nhất để frontend hiển thị giá vừa cào được
+        List<PriceSnapshot> snapshots =
+                priceSnapshotRepository
+                        .findByCompetitorListingIdOrderByCrawledAtDesc(listingId);
 
-        return ResponseEntity.ok().build();
+        if (snapshots.isEmpty()) {
+            return ResponseEntity.accepted()
+                    .body(Map.of("listingId", listingId, "status", "NO_SNAPSHOT"));
+        }
+
+        return ResponseEntity.ok(snapshots.get(0));
+    }
+
+
+    // =========================================================
+    // PRICE HISTORY (cho biểu đồ lịch sử giá)
+    // =========================================================
+
+    @GetMapping("/{listingId}/history")
+    public ResponseEntity<List<PriceSnapshot>> history(
+            @PathVariable Long listingId,
+            @RequestParam(defaultValue = "100") int limit
+    ) {
+        List<PriceSnapshot> snapshots =
+                priceSnapshotRepository
+                        .findByCompetitorListingIdOrderByCrawledAtDesc(listingId);
+
+        return ResponseEntity.ok(
+                snapshots.subList(0, Math.min(Math.max(limit, 1), snapshots.size()))
+        );
     }
 
 
