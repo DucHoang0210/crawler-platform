@@ -20,6 +20,8 @@ Crawl trang động (Playwright) cần trình duyệt Chromium; hướng dẫn c
 
 ## Luồng demo (curl)
 
+Chạy nhanh toàn bộ luồng: `scripts/smoke-test.sh` (app phải đang chạy, in `PASS` nếu ổn).
+
 Mọi API sau khi đăng nhập cần header `Authorization: Bearer <token>`; API theo tenant cần thêm `X-Tenant-ID`.
 
 | Bước | API |
