@@ -31,17 +31,30 @@ public class ScraperFacadeService {
     @Autowired
     private DomainConfigRepository domainConfigRepository;
 
-    // Cache trong bộ nhớ tạm để giảm tải query DB
-    private final Map<String, DomainConfig> configCache = new ConcurrentHashMap<>();
+    // Cache cấu hình domain có hạn 60 giây: giảm query DB nhưng vẫn nhận cấu hình mới mà không cần restart
+    private static final long CONFIG_CACHE_TTL_MS = 60_000;
+
+    private final Map<String, CachedConfig> configCache = new ConcurrentHashMap<>();
+
+    private record CachedConfig(DomainConfig config, long loadedAt) {
+        boolean isFresh() {
+            return System.currentTimeMillis() - loadedAt < CONFIG_CACHE_TTL_MS;
+        }
+    }
 
     /**
      * Phương thức cào tự động nhận diện Dynamic/Static dựa vào DB
      */
     public Map<String, String> executeScraping(String url) {
+        return scrapeWithHtml(url).fields();
+    }
+
+    /**
+     * Cào trang và trả về cả HTML gốc (dùng làm bằng chứng crawl) lẫn các field đã parse.
+     */
+    public ScrapeOutput scrapeWithHtml(String url) {
         String domain = UrlUtils.extractDomain(url);
         DomainConfig config = getDomainConfig(domain);
-        configCache.remove(domain);
-        config = getDomainConfig(domain);
 
         Map<String, String> effectiveSelectors = buildSelectorsFromConfig(config);
         log.info("Scrape URL: {}, domain: {}, isDynamic: {}, selectors: {}",
@@ -55,7 +68,10 @@ public class ScraperFacadeService {
             html = staticScraper.scrape(url);
         }
 
-        return htmlParser.parseData(html, effectiveSelectors);
+        return new ScrapeOutput(html, htmlParser.parseData(html, effectiveSelectors));
+    }
+
+    public record ScrapeOutput(String html, Map<String, String> fields) {
     }
 
     private Map<String, String> buildSelectorsFromConfig(DomainConfig config) {
@@ -89,18 +105,16 @@ public class ScraperFacadeService {
     }
 
     /**
-     * Lấy cấu hình từ Cache -> DB -> Mặc định (Static)
+     * Lấy cấu hình từ Cache -> DB -> Mặc định (Dynamic, vì phần lớn sàn TMĐT render bằng JS)
      */
     private DomainConfig getDomainConfig(String domain) {
-        // 1. Kiểm tra Cache
-        if (configCache.containsKey(domain)) {
-            return configCache.get(domain);
+        CachedConfig cached = configCache.get(domain);
+        if (cached != null && cached.isFresh()) {
+            return cached.config();
         }
 
-        // 2. Query từ Database
         DomainConfig config = domainConfigRepository.findByDomainIgnoreCase(domain)
                 .orElseGet(() -> {
-                    // Mặc định nếu domain chưa đăng ký trong DB -> Coi như Web tĩnh (Static)
                     DomainConfig defaultConfig = new DomainConfig();
                     defaultConfig.setDomain(domain);
                     defaultConfig.setDynamic(true);
@@ -108,8 +122,7 @@ public class ScraperFacadeService {
                     return defaultConfig;
                 });
 
-        // 3. Lưu vào Cache
-        configCache.put(domain, config);
+        configCache.put(domain, new CachedConfig(config, System.currentTimeMillis()));
         return config;
     }
 

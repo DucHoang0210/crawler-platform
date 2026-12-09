@@ -47,26 +47,19 @@ spring:
     locations: classpath:db/migration/public
 
   quartz:
-    job-store-type: memory
+    job-store-type: jdbc   # lưu lịch vào DB để không mất khi restart (bảng QRTZ_* tạo bởi Flyway V5)
     jdbc:
       initialize-schema: never
     properties:
       org.quartz.scheduler.instanceName: DynamicCrawlerScheduler
       org.quartz.scheduler.instanceId: AUTO
-      org.quartz.jobStore.class: org.quartz.impl.jdbcjobstore.JobStoreTX
       org.quartz.jobStore.driverDelegateClass: org.quartz.impl.jdbcjobstore.PostgreSQLDelegate
-      org.quartz.jobStore.dataSource: quartzDataSource
       org.quartz.jobStore.useProperties: false
       org.quartz.jobStore.tablePrefix: QRTZ_
       org.quartz.jobStore.isClustered: true
       org.quartz.jobStore.clusterCheckinInterval: 10000
       org.quartz.threadPool.class: org.quartz.simpl.SimpleThreadPool
       org.quartz.threadPool.threadCount: 10
-      org.quartz.dataSource.quartzDataSource.driver: org.postgresql.Driver
-      org.quartz.dataSource.quartzDataSource.URL: ${spring.datasource.url}
-      org.quartz.dataSource.quartzDataSource.user: ${spring.datasource.username}
-      org.quartz.dataSource.quartzDataSource.password: ${spring.datasource.password}
-      org.quartz.dataSource.quartzDataSource.maxConnections: 5
     auto-startup: true
 
   autoconfigure:
@@ -81,6 +74,9 @@ gemini:
 
 
 crawler:
+  alert:
+    cooldown-hours: ${ALERT_COOLDOWN_HOURS:6}
+
   outbox:
     initial-delay-ms: 10000
     dispatch-delay-ms: 3000
@@ -103,7 +99,8 @@ crawler:
 
     minio:
 
-      enabled: true
+      # Đặt MINIO_ENABLED=false để chạy app khi chưa bật object storage
+      enabled: ${MINIO_ENABLED:true}
 
       endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
 
@@ -123,4 +120,4 @@ crawler:
 
 logging:
   level:
-    org.flywaydb: WARN
+    org.flywaydb: INFO

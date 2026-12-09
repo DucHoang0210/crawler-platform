@@ -61,13 +61,7 @@ public class PriceMonitorJobExecutor
             tenantExecutionService.execute(
                     schemaName,
 
-                    () -> {
-                        try {
-                            priceMonitorService.monitor(listingId);
-                        } catch (InterruptedException e) {
-                            throw new RuntimeException(e);
-                        }
-                    }
+                    () -> priceMonitorService.monitor(listingId)
             );
 
 

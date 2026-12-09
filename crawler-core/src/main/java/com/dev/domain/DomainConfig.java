@@ -22,6 +22,7 @@ public class DomainConfig {
     @Column(name = "is_dynamic", nullable = false)
     private boolean isDynamic;
 
+    @Builder.Default
     @Column(name = "timeout_ms")
     private Integer timeoutMs = 5000;
 

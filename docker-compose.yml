@@ -19,26 +19,25 @@ services:
     restart:
       unless-stopped
 
+  # MinIO bản community (AGPLv3, không cần license file).
+  # Image chính thức minio/minio & quay.io/minio/minio đã ngừng phát hành, image AIStor thì bắt buộc license,
+  # nên dùng pgsty/minio: bản fork community được duy trì, cách dùng y hệt minio/minio.
   minio:
-    image: quay.io/minio/aistor/minio:latest
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
     container_name: minio
 
     command:
-      - minio
       - server
-      - /mnt/data
+      - /data
       - --console-address
       - ":9001"
-      - --license
-      - /minio.license
 
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:ChangeMe123456!}
+      MINIO_ROOT_USER: "${MINIO_ACCESS_KEY:-minioadmin}"
+      MINIO_ROOT_PASSWORD: "${MINIO_SECRET_KEY:-ChangeMe123456!}"
 
     volumes:
-      - minio_data:/mnt/data
-      - ./infra/minio/minio.license:/minio.license:ro
+      - minio_community_data:/data
 
     ports:
       - "9000:9000"
@@ -49,4 +48,4 @@ services:
 volumes:
 
   crawler-redis-data:
-  minio_data:
+  minio_community_data:
