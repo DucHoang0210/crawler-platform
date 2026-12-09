@@ -1,5 +1,7 @@
 package com.dev.service;
 
+import com.dev.engine.PlatformDetector;
+
 import com.dev.domain.CompetitorListing;
 import com.dev.dto.CompetitorResponse;
 import com.dev.dto.CreateCompetitorRequest;
@@ -63,10 +65,11 @@ public class CompetitorService {
                         )
 
                         .platform(
-                                request
-                                        .platform()
-                                        .trim()
-                                        .toUpperCase()
+                                // Trống hoặc AUTO: tự nhận diện sàn từ URL (TIKI, TGDD, ..., GENERIC)
+                                PlatformDetector.resolve(
+                                        request.platform(),
+                                        request.productUrl()
+                                )
                         )
 
                         .competitorName(

@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 
 public record CreateCompetitorRequest(
 
-        @NotBlank
+        /** TIKI, TGDD, DMX, GENERIC... Bỏ trống hoặc AUTO để tự nhận diện từ URL. */
         String platform,
 
         @NotBlank

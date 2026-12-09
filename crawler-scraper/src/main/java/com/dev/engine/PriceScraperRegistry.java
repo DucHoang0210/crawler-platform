@@ -15,6 +15,13 @@ public class PriceScraperRegistry {
      * Ưu tiên scraper riêng của platform (SHOPEE, DEMO...). Nếu không có,
      * dùng scraper chung đọc selector từ bảng crawler_domain_config.
      */
+    /**
+     * Chọn scraper theo platform; platform trống hoặc AUTO thì nhận diện từ URL.
+     */
+    public PriceScraper getScraper(String platform, String url) {
+        return getScraper(PlatformDetector.resolve(platform, url));
+    }
+
     public PriceScraper getScraper(
             String platform
     ) {

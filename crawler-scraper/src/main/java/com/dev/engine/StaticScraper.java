@@ -26,7 +26,10 @@ public class StaticScraper {
         try {
             Connection connection = Jsoup.connect(url)
                     .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
-                    .timeout(10000)
+                    .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                    .header("Accept-Language", "vi-VN,vi;q=0.9,en;q=0.8")
+                    .timeout(20000)
+                    .maxBodySize(0) // trang sản phẩm TMĐT thường > 2MB (giới hạn mặc định của Jsoup)
                     .followRedirects(true);
 
             // Cấu hình Proxy nếu có
