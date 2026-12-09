@@ -25,6 +25,10 @@ public class TenantExecutionService {
 
         validateSchema(schemaName);
 
+        // Giữ lại tenant hiện tại (ví dụ của HTTP request) để khôi phục sau khi chạy xong,
+        // nếu không request sẽ mất tenant và các truy vấn sau đó chạy nhầm vào schema public.
+        String previousTenant = TenantContext.getCurrentTenant();
+
         TenantContext.setCurrentTenant(
                 schemaName
         );
@@ -41,7 +45,11 @@ public class TenantExecutionService {
 
         } finally {
 
-            TenantContext.clear();
+            if (previousTenant != null) {
+                TenantContext.setCurrentTenant(previousTenant);
+            } else {
+                TenantContext.clear();
+            }
         }
     }
 
@@ -55,6 +63,10 @@ public class TenantExecutionService {
     ) {
 
         validateSchema(schemaName);
+
+        // Giữ lại tenant hiện tại (ví dụ của HTTP request) để khôi phục sau khi chạy xong,
+        // nếu không request sẽ mất tenant và các truy vấn sau đó chạy nhầm vào schema public.
+        String previousTenant = TenantContext.getCurrentTenant();
 
         TenantContext.setCurrentTenant(
                 schemaName
@@ -72,7 +84,11 @@ public class TenantExecutionService {
 
         } finally {
 
-            TenantContext.clear();
+            if (previousTenant != null) {
+                TenantContext.setCurrentTenant(previousTenant);
+            } else {
+                TenantContext.clear();
+            }
         }
     }
 

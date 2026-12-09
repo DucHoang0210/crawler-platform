@@ -44,7 +44,7 @@ public class OutboxAlertPublisher
                             )
 
                             .eventType(
-                                    "COMPETITOR_PRICE_DROP"
+                                    "COMPETITOR_" + event.resolvedAlertType()
                             )
 
                             .payload(
