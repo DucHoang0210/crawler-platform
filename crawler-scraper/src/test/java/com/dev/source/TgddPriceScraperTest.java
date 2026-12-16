@@ -48,6 +48,21 @@ class TgddPriceScraperTest {
     }
 
     @Test
+    void readsPriceFromProductGroupVariants() {
+        // Giao diện TGDĐ 12/2026: giá render bằng JS, JSON-LD là ProductGroup có hasVariant
+        PriceResultResponse r = parse("""
+                <h1>Điện thoại vivo V60 5G 12GB/256GB</h1>
+                <script type="application/ld+json">{"@context":"https://schema.org","@type":"ProductGroup",
+                "name":"vivo V60 5G","variesBy":["https://schema.org/color"],
+                "hasVariant":[{"@type":"Product","@id":"https://www.thegioididong.com/dtdd/vivo-v60-12gb-256gb?code=1#product",
+                "offers":{"@type":"Offer","price":15090000,"priceCurrency":"VND",
+                "availability":"https://schema.org/InStock"}}]}</script>""");
+        assertEquals(new BigDecimal("15090000"), r.effectivePrice());
+        assertEquals("Điện thoại vivo V60 5G 12GB/256GB", r.productName());
+        assertTrue(r.inStock());
+    }
+
+    @Test
     void detectsOutOfStock() {
         PriceResultResponse r = parse("""
                 <h1>X</h1><p class="box-price-present">1.000.000₫</p><div class="productstatus">Tạm hết hàng</div>""");
