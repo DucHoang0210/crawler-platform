@@ -93,7 +93,13 @@ public final class StructuredPriceExtractor {
         );
         BigDecimal price = rawPrice == null ? null : VietnamesePriceParser.parse(rawPrice);
         if (price == null) {
-            return null;
+            // ProductGroup (TGDĐ từ 12/2026): giá nằm trong từng biến thể hasVariant[].offers
+            Offer variant = findProduct(node.path("hasVariant"));
+            if (variant != null && variant.name() == null) {
+                return new Offer(variant.price(), variant.regularPrice(), variant.inStock(),
+                        node.path("name").asText(null));
+            }
+            return variant;
         }
         String rawHigh = offer.path("highPrice").asText(null);
         BigDecimal high = rawHigh == null ? null : VietnamesePriceParser.parse(rawHigh);
