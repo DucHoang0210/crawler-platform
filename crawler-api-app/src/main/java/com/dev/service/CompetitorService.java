@@ -5,6 +5,7 @@ import com.dev.engine.PlatformDetector;
 import com.dev.domain.CompetitorListing;
 import com.dev.dto.CompetitorResponse;
 import com.dev.dto.CreateCompetitorRequest;
+import com.dev.dto.UpdateCompetitorRequest;
 import com.dev.repository.CompetitorListingRepository;
 import com.dev.repository.ProductRepository;
 
@@ -13,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 
 @Service
 @RequiredArgsConstructor
@@ -45,7 +47,7 @@ public class CompetitorService {
                         )
         ) {
 
-            throw new IllegalArgumentException(
+            throw new NoSuchElementException(
                     "Product not found: "
                             + productId
             );
@@ -133,7 +135,7 @@ public class CompetitorService {
                         )
         ) {
 
-            throw new IllegalArgumentException(
+            throw new NoSuchElementException(
                     "Product not found: "
                             + productId
             );
@@ -168,7 +170,7 @@ public class CompetitorService {
                         .findById(id)
 
                         .orElseThrow(() ->
-                                new IllegalArgumentException(
+                                new NoSuchElementException(
                                         "Competitor listing not found: "
                                                 + id
                                 )
@@ -178,6 +180,64 @@ public class CompetitorService {
         return toResponse(
                 listing
         );
+    }
+
+
+    // =========================================================
+    // UPDATE
+    // =========================================================
+
+    public CompetitorResponse update(
+            Long productId,
+            Long id,
+            UpdateCompetitorRequest request
+    ) {
+
+        CompetitorListing listing = requireListing(productId, id);
+        String newUrl = request.productUrl().trim();
+
+        if (!newUrl.equals(listing.getProductUrl())) {
+            // Link mới là trang khác: giá cũ không còn để so sánh,
+            // nếu giữ lại lần crawl tới sẽ báo giảm/tăng giá sai.
+            listing.setExternalProductId(null);
+            listing.setSellerName(null);
+            listing.setLastRegularPrice(null);
+            listing.setLastSalePrice(null);
+            listing.setLastEffectivePrice(null);
+            listing.setLastInStock(null);
+            listing.setLastCrawledAt(null);
+            listing.setLastCrawlStatus(null);
+            listing.setLastError(null);
+        }
+
+        listing.setProductUrl(newUrl);
+        listing.setPlatform(PlatformDetector.resolve(request.platform(), newUrl));
+        listing.setCompetitorName(request.competitorName().trim());
+        listing.setAlertThresholdPercent(request.alertThresholdPercent());
+
+        if (request.active() != null) {
+            listing.setActive(request.active());
+        }
+
+        return toResponse(competitorListingRepository.save(listing));
+    }
+
+
+    // =========================================================
+    // DELETE
+    // =========================================================
+
+    public void delete(Long productId, Long id) {
+
+        competitorListingRepository.delete(requireListing(productId, id));
+    }
+
+    private CompetitorListing requireListing(Long productId, Long id) {
+
+        return competitorListingRepository
+                .findById(id)
+                .filter(listing -> productId.equals(listing.getProductId()))
+                .orElseThrow(() -> new NoSuchElementException("Competitor listing not found: " + id));
     }
 
 

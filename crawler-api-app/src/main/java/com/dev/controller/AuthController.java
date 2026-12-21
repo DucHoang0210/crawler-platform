@@ -5,6 +5,8 @@ import com.dev.domain.User;
 import com.dev.service.AuthService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -22,13 +24,13 @@ AuthController {
     private final AuthService authService;
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequest req) {
+    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest req) {
         User user = authService.register(req.getUsername(), req.getEmail(), req.getPassword());
         return ResponseEntity.ok(Map.of("id", user.getId(), "username", user.getUsername(), "email", user.getEmail()));
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest req) {
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest req) {
         String token = authService.login(req.getUsernameOrEmail(), req.getPassword());
         return ResponseEntity.ok(Map.of("token", token));
     }
@@ -46,14 +48,19 @@ AuthController {
 
     @Data
     public static class RegisterRequest {
+        @NotBlank
         private String username;
+        @NotBlank
         private String email;
+        @NotBlank
         private String password;
     }
 
     @Data
     public static class LoginRequest {
+        @NotBlank
         private String usernameOrEmail;
+        @NotBlank
         private String password;
     }
 }

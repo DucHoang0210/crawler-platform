@@ -1,5 +1,6 @@
 package com.dev.domain;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -28,7 +29,8 @@ public class WebhookConfig {
     @Column(name = "target_url", length = 1000)
     private String targetUrl;
 
-    // Token bot / API key
+    // Token bot / API key. Không bao giờ trả ra API.
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Column(name = "secret_key")
     private String secretKey;
 

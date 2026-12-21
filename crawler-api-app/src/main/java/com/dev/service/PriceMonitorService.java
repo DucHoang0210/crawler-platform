@@ -72,7 +72,7 @@ public class PriceMonitorService {
 
         CompetitorListing listing = competitorListingRepository
                 .findById(listingId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new java.util.NoSuchElementException(
                         "Competitor listing not found: " + listingId
                 ));
 

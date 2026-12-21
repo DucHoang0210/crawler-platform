@@ -7,8 +7,10 @@ import com.dev.repository.JobConfigRepository;
 import lombok.RequiredArgsConstructor;
 import org.quartz.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.NoSuchElementException;
 
 @Service
 @RequiredArgsConstructor
@@ -17,10 +19,15 @@ public class JobManagementService {
     private final Scheduler scheduler;
     private final JobConfigRepository jobConfigRepository;
 
+    @Transactional
     public void scheduleCrawlerJob(String tenantId, String jobName, String cronExpression, String url, String titleSelector, String priceSelector) {
         try {
             if (!CronExpression.isValidExpression(cronExpression)) {
                 throw new IllegalArgumentException("Invalid cron expression: " + cronExpression);
+            }
+
+            if (jobConfigRepository.findByTenantIdAndJobName(tenantId, jobName).isPresent()) {
+                throw new IllegalArgumentException("Job already exists: " + jobName);
             }
 
             JobConfig jobConfig = JobConfig.builder()
@@ -30,7 +37,7 @@ public class JobManagementService {
                     .cronExpression(cronExpression)
                     .cssSelector(titleSelector)
                     .xpathExpression(priceSelector)
-                    .status(JobStatus.SUCCESS)
+                    .status(JobStatus.ACTIVE)
                     .updatedAt(LocalDateTime.now())
                     .createdAt(LocalDateTime.now())
                     .build();
@@ -55,19 +62,14 @@ public class JobManagementService {
         }
     }
 
+    @Transactional
     public void updateCronExpression(String tenantId, String jobName, String newCronExpression) throws SchedulerException {
         if (!CronExpression.isValidExpression(newCronExpression)) {
             throw new IllegalArgumentException("Invalid cron expression: " + newCronExpression);
         }
 
+        JobConfig jobConfig = requireJob(tenantId, jobName);
         TriggerKey triggerKey = new TriggerKey(jobName + "_trigger", tenantId);
-        Trigger oldTrigger = scheduler.getTrigger(triggerKey);
-        if (oldTrigger == null) {
-            throw new IllegalArgumentException("Trigger not found for job: " + jobName);
-        }
-
-        JobConfig jobConfig = jobConfigRepository.findByTenantIdAndJobName(tenantId, jobName)
-                .orElseThrow(() -> new IllegalArgumentException("Job config not found for tenant/job: " + tenantId + "/" + jobName));
         jobConfig.setCronExpression(newCronExpression);
         jobConfigRepository.save(jobConfig);
 
@@ -78,20 +80,38 @@ public class JobManagementService {
                 .build();
 
         scheduler.rescheduleJob(triggerKey, newTrigger);
+
+        // Trigger mới luôn ở trạng thái chạy, nên job đang tạm dừng phải được dừng lại
+        if (jobConfig.getStatus() == JobStatus.PAUSED) {
+            scheduler.pauseJob(new JobKey(jobName, tenantId));
+        }
     }
 
+    @Transactional
     public void pauseJob(String tenantId, String jobName) throws SchedulerException {
+        JobConfig jobConfig = requireJob(tenantId, jobName);
+        jobConfig.setStatus(JobStatus.PAUSED);
+        jobConfigRepository.save(jobConfig);
         scheduler.pauseJob(new JobKey(jobName, tenantId));
     }
 
+    @Transactional
     public void resumeJob(String tenantId, String jobName) throws SchedulerException {
+        JobConfig jobConfig = requireJob(tenantId, jobName);
+        jobConfig.setStatus(JobStatus.ACTIVE);
+        jobConfigRepository.save(jobConfig);
         scheduler.resumeJob(new JobKey(jobName, tenantId));
     }
 
+    @Transactional
     public void deleteJob(String tenantId, String jobName) throws SchedulerException {
-        JobConfig jobConfig = jobConfigRepository.findByTenantIdAndJobName(tenantId, jobName)
-                .orElseThrow(() -> new IllegalArgumentException("Job config not found for tenant/job: " + tenantId + "/" + jobName));
+        JobConfig jobConfig = requireJob(tenantId, jobName);
         scheduler.deleteJob(new JobKey(jobName, tenantId));
         jobConfigRepository.delete(jobConfig);
+    }
+
+    private JobConfig requireJob(String tenantId, String jobName) {
+        return jobConfigRepository.findByTenantIdAndJobName(tenantId, jobName)
+                .orElseThrow(() -> new NoSuchElementException("Job not found: " + jobName));
     }
 }

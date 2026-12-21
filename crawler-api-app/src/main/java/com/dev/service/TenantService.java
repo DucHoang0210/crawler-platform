@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
+import java.util.NoSuchElementException;
 
 @Service
 @RequiredArgsConstructor
@@ -224,59 +225,34 @@ public class TenantService {
     }
 
     // =========================================================
-    // 2. GET ALL TENANTS
+    // 2. GET TENANT BY DATABASE ID / BY BUSINESS TENANT ID
+    //
+    // Tenant không tồn tại và tenant của người khác trả về cùng một lỗi 404,
+    // để không ai dò được tenant nào đang có trong hệ thống.
     // =========================================================
-    public List<Tenant> getAllTenants() {
-
-        return tenantRepository.findAll();
-    }
-
-    // =========================================================
-    // 3. GET TENANT BY DATABASE ID
-    // =========================================================
-    public Tenant getTenantById(Long id) {
-
-        if (id == null) {
-            throw new IllegalArgumentException(
-                    "Tenant id is required"
-            );
-        }
+    public Tenant getTenantById(Long id, User currentUser) {
 
         return tenantRepository
                 .findById(id)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Tenant not found with id: "
-                                        + id
-                        )
-                );
+                .filter(tenant -> isMember(currentUser, tenant))
+                .orElseThrow(() -> new NoSuchElementException("Tenant not found: " + id));
     }
 
-    // =========================================================
-    // 4. GET TENANT BY BUSINESS TENANT ID
-    // VD: tenant_hoang_duc
-    // =========================================================
-    public Tenant getTenantByTenantId(
-            String tenantId
-    ) {
-
-        if (tenantId == null
-                || tenantId.isBlank()) {
-
-            throw new IllegalArgumentException(
-                    "Tenant ID is required"
-            );
-        }
+    public Tenant getTenantByTenantId(String tenantId, User currentUser) {
 
         return tenantRepository
                 .findByTenantId(tenantId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Tenant not found: "
-                                        + tenantId
-                        )
-                );
+                .filter(tenant -> isMember(currentUser, tenant))
+                .orElseThrow(() -> new NoSuchElementException("Tenant not found: " + tenantId));
     }
+
+    private boolean isMember(User user, Tenant tenant) {
+
+        return tenantUserRepository
+                .findByUserIdAndTenantId(user.getId(), tenant.getId())
+                .isPresent();
+    }
+
 
     // =========================================================
     // 5. GET TENANTS OF CURRENT USER
@@ -334,7 +310,7 @@ public class TenantService {
                 tenantRepository
                         .findById(tenantDbId)
                         .orElseThrow(() ->
-                                new IllegalArgumentException(
+                                new NoSuchElementException(
                                         "Tenant not found"
                                 )
                         );
@@ -399,7 +375,7 @@ public class TenantService {
                 tenantRepository
                         .findById(tenantDbId)
                         .orElseThrow(() ->
-                                new IllegalArgumentException(
+                                new NoSuchElementException(
                                         "Tenant not found"
                                 )
                         );

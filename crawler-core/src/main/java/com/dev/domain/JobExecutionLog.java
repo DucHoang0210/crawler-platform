@@ -5,7 +5,7 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "job_execution_logs")
+@Table(name = "job_execution_logs", schema = "public")
 @Getter
 @Setter
 @NoArgsConstructor

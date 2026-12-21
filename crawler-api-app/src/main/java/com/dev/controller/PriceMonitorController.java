@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 
 
@@ -338,13 +339,14 @@ public class PriceMonitorController {
 
 
             if (
-                    !startAt.isAfter(
-                            now
+                    startAt.isBefore(
+                            // Form chọn giờ theo phút, nên phút hiện tại vẫn hợp lệ
+                            now.truncatedTo(ChronoUnit.MINUTES)
                     )
             ) {
 
                 throw new IllegalArgumentException(
-                        "startAt must be in the future"
+                        "startAt must not be in the past"
                 );
             }
 

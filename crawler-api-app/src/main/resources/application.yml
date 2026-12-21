@@ -55,7 +55,7 @@ spring:
       org.quartz.scheduler.instanceId: AUTO
       org.quartz.jobStore.driverDelegateClass: org.quartz.impl.jdbcjobstore.PostgreSQLDelegate
       org.quartz.jobStore.useProperties: false
-      org.quartz.jobStore.tablePrefix: QRTZ_
+      org.quartz.jobStore.tablePrefix: public.QRTZ_  # ghi rõ schema: trong transaction của tenant, search_path không có public
       org.quartz.jobStore.isClustered: true
       org.quartz.jobStore.clusterCheckinInterval: 10000
       org.quartz.threadPool.class: org.quartz.simpl.SimpleThreadPool
