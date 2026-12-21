@@ -3,6 +3,7 @@ package com.dev.service;
 import com.dev.domain.AlertOutbox;
 import com.dev.dto.PriceAlertEvent;
 import com.dev.repository.AlertOutboxRepository;
+import com.dev.repository.PriceAlertRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,9 @@ public class WebhookDispatcherService {
 
     private final AlertOutboxRepository
             outboxRepository;
+
+    private final PriceAlertRepository
+            priceAlertRepository;
 
     private final WebhookService
             webhookService;
@@ -57,9 +61,11 @@ public class WebhookDispatcherService {
             AlertOutbox outbox
     ) {
 
+        PriceAlertEvent event = null;
+
         try {
 
-            PriceAlertEvent event =
+            event =
                     objectMapper.readValue(
                             outbox.getPayload(),
                             PriceAlertEvent.class
@@ -91,6 +97,8 @@ public class WebhookDispatcherService {
                     outbox
             );
 
+            updateAlertStatus(event, "SENT");
+
         } catch (Exception e) {
 
             int retries =
@@ -111,6 +119,8 @@ public class WebhookDispatcherService {
                 outbox.setStatus(
                         "FAILED"
                 );
+
+                updateAlertStatus(event, "FAILED");
 
                 outbox.setNextRetryAt(
                         null
@@ -134,5 +144,21 @@ public class WebhookDispatcherService {
                     outbox
             );
         }
+    }
+
+
+    /**
+     * Trang cảnh báo đọc trạng thái từ price_alerts, nên phải cập nhật cùng outbox.
+     */
+    private void updateAlertStatus(PriceAlertEvent event, String status) {
+
+        if (event == null || event.getAlertId() == null) {
+            return;
+        }
+
+        priceAlertRepository.findById(event.getAlertId()).ifPresent(alert -> {
+            alert.setStatus(status);
+            priceAlertRepository.save(alert);
+        });
     }
 }

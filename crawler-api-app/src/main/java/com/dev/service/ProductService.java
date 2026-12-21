@@ -11,6 +11,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 
 @Service
 @RequiredArgsConstructor
@@ -103,7 +104,7 @@ public class ProductService {
                         .findById(id)
 
                         .orElseThrow(() ->
-                                new IllegalArgumentException(
+                                new NoSuchElementException(
                                         "Product not found: "
                                                 + id
                                 )
@@ -142,14 +143,14 @@ public class ProductService {
                         .findById(id)
                         .orElseThrow(
                                 () ->
-                                        new IllegalArgumentException(
+                                        new NoSuchElementException(
                                                 "Product not found: " + id
                                         )
                         );
 
 
         product.setProductName(
-                request.productName
+                request.productName.trim()
         );
 
         product.setOwnPrice(
@@ -178,6 +179,10 @@ public class ProductService {
     public void delete(
             Long id
     ) {
+
+        if (!productRepository.existsById(id)) {
+            throw new NoSuchElementException("Product not found: " + id);
+        }
 
         productRepository.deleteById(
                 id

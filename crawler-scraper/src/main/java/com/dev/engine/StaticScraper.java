@@ -43,7 +43,7 @@ public class StaticScraper {
             return doc.html();
         } catch (IOException e) {
             log.error("Lỗi khi cào tĩnh URL {}: {}", url, e.getMessage());
-            throw new RuntimeException("Cào tĩnh thất bại: " + e.getMessage(), e);
+            throw new ScrapeFailedException("Cào tĩnh thất bại: " + e.getMessage(), e);
         }
     }
 }

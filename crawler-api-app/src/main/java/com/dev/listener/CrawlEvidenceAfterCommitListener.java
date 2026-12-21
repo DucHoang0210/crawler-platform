@@ -11,8 +11,11 @@ import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.stereotype.Component;
 
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
 
 
 @Component
@@ -24,6 +27,9 @@ public class CrawlEvidenceAfterCommitListener {
     private final TenantExecutionService
             tenantExecutionService;
 
+
+    private final PlatformTransactionManager
+            transactionManager;
 
     private final CrawlEvidenceService
             crawlEvidenceService;
@@ -38,20 +44,27 @@ public class CrawlEvidenceAfterCommitListener {
 
         try {
 
-            tenantExecutionService.execute(
-
-                    event.schemaName(),
-
-                    () ->
-                            crawlEvidenceService
-                                    .saveRawEvidence(
-                                            event.snapshotId(),
-                                            event.listingId(),
-                                            event.rawPayload(),
-                                            event.contentType()
-                                    )
+            // Transaction của snapshot đã đóng và session của nó có thể trỏ vào public
+            // (khi chạy từ job), nên phải mở transaction mới cho đúng schema tenant.
+            TransactionTemplate newTransaction =
+                    new TransactionTemplate(transactionManager);
+            newTransaction.setPropagationBehavior(
+                    TransactionDefinition.PROPAGATION_REQUIRES_NEW
             );
 
+            newTransaction.executeWithoutResult(status ->
+                    tenantExecutionService.execute(
+                            event.schemaName(),
+                            () ->
+                                    crawlEvidenceService
+                                            .saveRawEvidence(
+                                                    event.snapshotId(),
+                                                    event.listingId(),
+                                                    event.rawPayload(),
+                                                    event.contentType()
+                                            )
+                    )
+            );
 
         } catch (Exception e) {
 

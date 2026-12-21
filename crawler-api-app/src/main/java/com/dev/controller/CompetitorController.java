@@ -3,6 +3,8 @@ package com.dev.controller;
 import com.dev.context.TenantContext;
 import com.dev.dto.CompetitorResponse;
 import com.dev.dto.CreateCompetitorRequest;
+import com.dev.dto.UpdateCompetitorRequest;
+import com.dev.scheduler.PriceMonitorScheduler;
 
 import com.dev.service.CompetitorService;
 import com.dev.service.TenantExecutionService;
@@ -24,6 +26,9 @@ public class CompetitorController {
 
     private final CompetitorService
             competitorService;
+
+    private final PriceMonitorScheduler
+            priceMonitorScheduler;
 
     private final TenantExecutionService
             tenantExecutionService;
@@ -83,5 +88,42 @@ public class CompetitorController {
                                                 productId
                                         )
                 );
+    }
+
+
+    @PutMapping("/{id}")
+    public CompetitorResponse update(
+            @PathVariable Long productId,
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateCompetitorRequest request
+    ) {
+
+        return tenantExecutionService.execute(
+                TenantContext.getCurrentTenant(),
+                () -> competitorService.update(productId, id, request)
+        );
+    }
+
+
+    /**
+     * Xóa đối thủ kèm lịch sử giá, cảnh báo và lịch crawl của nó.
+     */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(
+            @PathVariable Long productId,
+            @PathVariable Long id,
+            @RequestAttribute("tenantId") String tenantId
+    ) {
+
+        tenantExecutionService.execute(
+                TenantContext.getCurrentTenant(),
+                () -> {
+                    competitorService.delete(productId, id);
+                    return null;
+                }
+        );
+
+        priceMonitorScheduler.cancel(tenantId, id);
     }
 }

@@ -3,6 +3,8 @@ package com.dev.controller;
 import com.dev.context.TenantContext;
 import com.dev.service.JobManagementService;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -17,7 +19,7 @@ public class JobController {
     private final JobManagementService jobManagementService;
 
     @PostMapping("/create")
-    public ResponseEntity<String> createJob(@RequestBody CreateJobRequest request) {
+    public ResponseEntity<String> createJob(@Valid @RequestBody CreateJobRequest request) {
         String tenantId = TenantContext.getCurrentTenant();
 
         jobManagementService.scheduleCrawlerJob(
@@ -58,10 +60,15 @@ public class JobController {
 
     @Data
     public static class CreateJobRequest {
+        @NotBlank
         private String jobName;
+        @NotBlank
         private String cronExpression; // Ví dụ: "0 0/15 * * * ?" (mỗi 15 phút)
+        @NotBlank
         private String url;
+        @NotBlank
         private String titleSelector;
+        @NotBlank
         private String priceSelector;
     }
 }

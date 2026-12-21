@@ -1,5 +1,6 @@
 package com.dev.dto;
 
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -19,6 +20,7 @@ public record CreateCompetitorRequest(
 
         @NotNull
         @Positive
+        @DecimalMax("100")
         BigDecimal alertThresholdPercent
 
 ) {

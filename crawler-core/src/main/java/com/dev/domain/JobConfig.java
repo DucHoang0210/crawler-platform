@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(
         name = "job_configs",
+        schema = "public",
         uniqueConstraints = {
                 @UniqueConstraint(name = "uk_job_configs_tenant_job_name", columnNames = {"tenant_id", "job_name"})
         }

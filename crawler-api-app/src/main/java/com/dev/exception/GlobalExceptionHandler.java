@@ -1,5 +1,6 @@
 package com.dev.exception;
 
+import com.dev.engine.ScrapeFailedException;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -44,6 +46,16 @@ public class GlobalExceptionHandler {
         return body(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Request body is missing or malformed");
     }
 
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, Object>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return body(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Invalid value for parameter: " + ex.getName());
+    }
+
+    @ExceptionHandler(ScrapeFailedException.class)
+    public ResponseEntity<Map<String, Object>> handleScrapeFailed(ScrapeFailedException ex) {
+        return body(HttpStatus.BAD_GATEWAY, "SCRAPE_FAILED", ex.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
         String message = ex.getBindingResult().getFieldErrors().stream()
@@ -61,7 +73,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleConflict(DataIntegrityViolationException ex) {
         log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
         return body(HttpStatus.CONFLICT, "DATA_CONFLICT",
-                "Dữ liệu không hợp lệ hoặc bị trùng: " + ex.getMostSpecificCause().getMessage());
+                "Dữ liệu không hợp lệ hoặc bị trùng");
     }
 
     @ExceptionHandler(IllegalStateException.class)

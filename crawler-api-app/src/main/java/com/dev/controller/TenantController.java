@@ -55,15 +55,15 @@ public class TenantController {
     }
 
     // =========================
-    // 2. GET ALL TENANTS
+    // 2. GET TENANTS (của user hiện tại)
     // =========================
     @GetMapping
-    public ResponseEntity<List<Tenant>> getAllTenants() {
+    public ResponseEntity<List<Tenant>> getAllTenants(
+            Authentication authentication
+    ) {
 
-        List<Tenant> tenants =
-                tenantService.getAllTenants();
-
-        return ResponseEntity.ok(tenants);
+        // Chỉ trả về tenant mà user đang đăng nhập là thành viên
+        return getMyTenants(authentication);
     }
 
     // =========================
@@ -71,11 +71,15 @@ public class TenantController {
     // =========================
     @GetMapping("/{id}")
     public ResponseEntity<Tenant> getTenantById(
-            @PathVariable Long id
+            @PathVariable Long id,
+            Authentication authentication
     ) {
 
         Tenant tenant =
-                tenantService.getTenantById(id);
+                tenantService.getTenantById(
+                        id,
+                        userService.findByUsername(authentication.getName())
+                );
 
         return ResponseEntity.ok(tenant);
     }
@@ -85,11 +89,15 @@ public class TenantController {
     // =========================
     @GetMapping("/code/{tenantId}")
     public ResponseEntity<Tenant> getTenantByTenantId(
-            @PathVariable String tenantId
+            @PathVariable String tenantId,
+            Authentication authentication
     ) {
 
         Tenant tenant =
-                tenantService.getTenantByTenantId(tenantId);
+                tenantService.getTenantByTenantId(
+                        tenantId,
+                        userService.findByUsername(authentication.getName())
+                );
 
         return ResponseEntity.ok(tenant);
     }
