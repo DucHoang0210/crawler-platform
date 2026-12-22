@@ -4,13 +4,16 @@ import com.dev.engine.ScrapeFailedException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.zip.GZIPInputStream;
 
 /**
  * Gọi trang bán hàng với User-Agent khai đúng là bot. Trang nào từ chối thì báo lỗi, không tìm cách lách.
@@ -33,14 +36,23 @@ public class ShoppingHttpClient {
                 .timeout(Duration.ofSeconds(20))
                 .header("User-Agent", userAgent)
                 .header("Accept-Language", "vi-VN,vi;q=0.9")
+                .header("Accept-Encoding", "gzip")
                 .build();
         try {
-            HttpResponse<String> response =
-                    client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() == 404 || response.statusCode() == 410) {
+                throw new PageGoneException(url);
+            }
             if (response.statusCode() != 200) {
                 throw new ScrapeFailedException(request.uri().getHost() + " trả về mã " + response.statusCode(), null);
             }
-            return response.body();
+            byte[] body = response.body();
+            if ("gzip".equalsIgnoreCase(response.headers().firstValue("Content-Encoding").orElse(""))) {
+                try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(body))) {
+                    body = in.readAllBytes();
+                }
+            }
+            return new String(body, StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new ScrapeFailedException("Không kết nối được " + request.uri().getHost(), e);
         } catch (InterruptedException e) {

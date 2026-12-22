@@ -45,6 +45,15 @@ class ProductMatcherTest {
             "xiaomi 15 256gb; Xiaomi 15T 12GB 256GB; NO",
             "redmi note 15; Xiaomi Redmi Note 15 Pro 8GB 256GB; NO",
             // Laptop
+            "asus vivobook 14 16gb 512gb; Laptop Asus VivoBook X1404VA-EB355W (Core 7 150U/16GB RAM/512GB SSD/14 FHD/Win11/Bạc); EXACT",
+            "asus vivobook 15; Laptop Asus VivoBook X1404VA-EB355W (Core 7 150U/16GB RAM/512GB SSD/14 FHD/Win11/Bạc); NO",
+            // Tên thật từ Phong Vũ, GearVN, HACOM, MediaMart
+            "asus vivobook 14 16gb 512gb; Laptop Asus Vivobook 14 X1404VA-EB355W (Core 7 150U/ 16GB/ 512GB/ Win 11 Home); EXACT",
+            "acer nitro rtx 4050 16gb; Laptop Acer Gaming Nitro ProPanel ANV15-52-50RB (Core 5 210H/ GeForce RTX™ 4050/ 16GB/ 512GB/ Windows 11 Home SL); EXACT",
+            "acer nitro rtx 5060 16gb; Laptop gaming Acer Nitro ProPanel AN16S-61-R7ZJ (Ryzen AI 7 350/ RTX 5060 8GB/ 16GB/ 512GB/ 16.0\" 2K+/ Win 11); EXACT",
+            "acer nitro rtx 5060 8gb ram; Laptop gaming Acer Nitro ProPanel AN16S-61-R7ZJ (Ryzen AI 7 350/ RTX 5060 8GB/ 16GB/ 512GB/ 16.0\" 2K+/ Win 11); NO",
+            "acer nitro 32gb 512gb; Laptop Acer Nitro V 16S AI ANV16S-71-75LR (NH.QXCSV.002) (Core 7 240H/32GB RAM DDR5/512GB SSD/RTX 5060 8GB/16 inch 2K 180Hz/Win 11/Đen); EXACT",
+            "asus vivobook 16 16gb 512gb; Laptop ASUS Vivobook 16 M1652DA-MB212W/R5-3501U/16GB/512GB/16WUXGA/Win 11; EXACT",
             "macbook air m3 16gb 512gb; MacBook Air M3 15 inch 2024 16GB - 512GB | Chính hãng Apple Việt Nam; EXACT",
             "macbook air m2; Apple Macbook Air 13 Inch M5 (10CPU - 8GPU - 16GB/ 512GB); NO",
             "macbook air; Apple Macbook Air 13 Inch M5 (10CPU - 8GPU - 16GB/ 512GB); EXACT",

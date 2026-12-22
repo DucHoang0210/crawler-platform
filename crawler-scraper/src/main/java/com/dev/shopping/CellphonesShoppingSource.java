@@ -60,6 +60,11 @@ public class CellphonesShoppingSource implements ShoppingSource {
     }
 
     @Override
+    public String domain() {
+        return "cellphones.com.vn";
+    }
+
+    @Override
     public SourceResult search(ProductSpec query, ItemCondition condition) {
         List<String> candidates = candidates(query, condition, catalog.slugs());
         if (candidates.isEmpty()) {

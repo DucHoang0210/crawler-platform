@@ -90,7 +90,9 @@ public final class ProductMatcher {
             // Tên laptop đảo thứ tự tùy trang nên chỉ cần đủ từ
             // và "15" cũng là máy ghi màn hình 15.6 inch
             return wanted.stream().allMatch(token -> actual.contains(token)
-                    || (token.matches("1[1-8]") && actual.stream().anyMatch(a -> a.matches(token + "\\.\\d"))));
+                    || (token.matches("1[1-8]") && actual.stream().anyMatch(a -> a.matches(token + "\\.\\d")
+                    // Mã Vivobook có sẵn cỡ màn hình: X1404VA là 14 inch; E1504FA là dòng Vivobook Go
+                    || (actual.contains("vivobook") && a.matches("[a-df-z]" + token + "\\d{2}[a-z]*")))));
         }
         return Collections.indexOfSubList(actual, wanted) >= 0;
     }

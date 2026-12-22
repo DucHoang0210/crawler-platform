@@ -97,6 +97,11 @@ class ShoppingSearchServiceTest {
         }
 
         @Override
+        public String domain() {
+            return "fake.vn";
+        }
+
+        @Override
         public SourceResult search(ProductSpec query, ItemCondition condition) {
             calls++;
             if (failing) {

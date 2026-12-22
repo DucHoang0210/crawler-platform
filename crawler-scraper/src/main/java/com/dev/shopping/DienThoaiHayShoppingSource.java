@@ -43,8 +43,13 @@ public class DienThoaiHayShoppingSource extends SitemapShoppingSource {
     }
 
     @Override
-    String sitemapUrl() {
-        return "https://dienthoaihay.vn/sitemaps/san-pham-1.xml";
+    public String domain() {
+        return "dienthoaihay.vn";
+    }
+
+    @Override
+    List<String> sitemapUrls() {
+        return List.of("https://dienthoaihay.vn/sitemaps/san-pham-1.xml");
     }
 
     @Override
@@ -69,7 +74,7 @@ public class DienThoaiHayShoppingSource extends SitemapShoppingSource {
 
     @Override
     Page parsePage(String html, String url, ProductSpec query) {
-        ProductPage page = ProductPage.parse(html, url, mapper);
+        ProductPage page = ProductPage.parseShown(html, url, mapper); // máy ngừng bán không có JSON-LD Product
         JsonNode matrix = matrix(page, url);
         ProductSpec base = ProductSpec.parse(page.title());
         String lead = page.document().select(".ds-sf-buy__lead").text().toLowerCase();

@@ -22,6 +22,11 @@ public class DmxShoppingSource extends MwgShoppingSource {
     }
 
     @Override
+    public String domain() {
+        return "dienmayxanh.com";
+    }
+
+    @Override
     String productUrl(MwgSearch.Product product) {
         return MwgSearch.SITE + (product.laptop() ? "laptop/" : "dien-thoai/") + product.slug();
     }

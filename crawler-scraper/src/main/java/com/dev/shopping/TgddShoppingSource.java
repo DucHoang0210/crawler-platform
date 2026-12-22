@@ -28,6 +28,11 @@ public class TgddShoppingSource extends MwgShoppingSource {
     }
 
     @Override
+    public String domain() {
+        return "thegioididong.com";
+    }
+
+    @Override
     String productUrl(MwgSearch.Product product) {
         return "https://www.thegioididong.com/" + (product.laptop() ? "laptop/" : "dtdd/") + product.slug();
     }

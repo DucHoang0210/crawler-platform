@@ -33,4 +33,12 @@ class StructuredPriceExtractorTest {
                 "<script type=\"application/ld+json\">{broken</script><span itemprop=\"price\" content=\"99000\"></span>"));
         assertEquals(new BigDecimal("99000"), offer.price());
     }
+
+    @Test
+    void readsDecimalNumberPrice() {
+        // Hoàng Hà Mobile
+        var offer = StructuredPriceExtractor.extract(Jsoup.parse("""
+                <script type="application/ld+json">{"@type":"Product","name":"iPhone","offers":{"price":33490000.0}}</script>"""));
+        assertEquals(new BigDecimal("33490000"), offer.price());
+    }
 }

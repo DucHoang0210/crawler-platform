@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
+import java.util.List;
 
 /** Dành cho người mua: cần đăng nhập nhưng không cần X-Tenant-ID. */
 @RestController
@@ -25,6 +26,12 @@ public class ShoppingController {
 
     private final ShoppingSearchService shoppingSearchService;
     private final RateLimitService rateLimitService;
+
+    @Operation(summary = "Các trang bán hàng đang được tìm")
+    @GetMapping("/sources")
+    public List<ShoppingSearchService.Shop> sources() {
+        return shoppingSearchService.shops();
+    }
 
     @Operation(summary = "Tìm một điện thoại hoặc laptop trên các trang bán hàng và so sánh nơi bán")
     @GetMapping("/search")

@@ -7,6 +7,9 @@ public interface ShoppingSource {
 
     String displayName();
 
+    /** Tên miền không có "www.", dùng chung cho mục cài đặt selector. */
+    String domain();
+
     /** Trả về các nơi bán khớp với yêu cầu, đúng tình trạng mới/cũ cần tìm. */
     SourceResult search(ProductSpec query, ItemCondition condition);
 }

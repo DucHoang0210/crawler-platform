@@ -47,6 +47,11 @@ public class FptShoppingSource implements ShoppingSource {
     }
 
     @Override
+    public String domain() {
+        return "fptshop.com.vn";
+    }
+
+    @Override
     public SourceResult search(ProductSpec query, ItemCondition condition) {
         if (condition != ItemCondition.NEW) {
             return new SourceResult(List.of(), 0); // máy cũ nằm ở khu khác, sitemap này chỉ có máy mới

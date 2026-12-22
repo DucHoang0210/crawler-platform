@@ -42,6 +42,11 @@ public class TikiShoppingSource implements ShoppingSource {
     }
 
     @Override
+    public String domain() {
+        return "tiki.vn";
+    }
+
+    @Override
     public SourceResult search(ProductSpec query, ItemCondition condition) {
         List<String> categories = switch (query.type()) {
             case PHONE -> List.of(PHONES);

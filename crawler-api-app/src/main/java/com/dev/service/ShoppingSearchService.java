@@ -15,9 +15,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.text.Collator;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -31,7 +33,7 @@ public class ShoppingSearchService {
 
     static final Duration FRESH = Duration.ofMinutes(30);
     /** Đổi số này khi thay cách ghép sản phẩm, để không dùng lại kết quả ghép theo cách cũ. */
-    private static final String CACHE_VERSION = "v2";
+    private static final String CACHE_VERSION = "v3";
     /** Mỗi trang một luồng: pool mặc định của Java ít luồng hơn số trang nên có trang phải xếp hàng chờ. */
     private static final ExecutorService SEARCHERS = Executors.newCachedThreadPool(task -> {
         Thread thread = new Thread(task, "shopping-search");
@@ -101,6 +103,16 @@ public class ShoppingSearchService {
                 OfferComparer.compare(offers.stream().filter(Offer::versionConfirmed).toList()),
                 offers.stream().filter(o -> !o.versionConfirmed()).toList(),
                 outcomes.stream().map(Outcome::report).toList());
+    }
+
+    /** Danh sách trang dùng chung cho mục Mua hàng, Quét URL và Cài đặt. */
+    public List<Shop> shops() {
+        Collator vietnamese = Collator.getInstance(Locale.forLanguageTag("vi-VN"));
+        return sources.stream().map(s -> new Shop(s.code(), s.displayName(), s.domain()))
+                .sorted((a, b) -> vietnamese.compare(a.name(), b.name())).toList();
+    }
+
+    public record Shop(String code, String name, String domain) {
     }
 
     private Outcome searchOne(ShoppingSource source, ProductSpec query, ItemCondition condition) {

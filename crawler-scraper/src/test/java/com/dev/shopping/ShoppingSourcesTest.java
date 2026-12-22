@@ -385,4 +385,102 @@ class ShoppingSourcesTest {
         assertTrue(source.parsePage(dienThoaiHayPage("Samsung Galaxy Z Fold3 5G chính hãng", "new",
                 variant("12GB / 256GB · Đen", 23990000, "discontinued")), "u", ProductSpec.parse("galaxy z fold 3")).stopped());
     }
+
+    private static String jsonLdPage(String h1, String offers, String extra) {
+        return """
+                <h1>%s</h1><script type="application/ld+json">{"@type":"Product","name":"x","offers":%s}</script>%s"""
+                .formatted(h1, offers, extra);
+    }
+
+    private JsonLdShops shops(Map<String, String> pages) {
+        return new JsonLdShops(fakeHttp(pages), catalog(pages), mapper);
+    }
+
+    @Test
+    void phongVuFollowsOnlyDeviceSitemapsAndIgnoresInternalCodes() {
+        String site = "https://phongvu.vn/";
+        String index = site + "sitemap-collection-products";
+        // Sitemap linh kiện mà bị gọi thì test sẽ lỗi
+        ShoppingSource source = shops(Map.of(
+                index + ".xml", "<loc>" + index + "-4-laptop.xml</loc><loc>" + index + "-4-linh-kien-may-tinh.xml</loc>",
+                index + "-4-laptop.xml", "<loc>" + site + "laptop-asus-vivobook-14-x1404va-eb355w--s260102080</loc>",
+                site + "laptop-asus-vivobook-14-x1404va-eb355w--s260102080", jsonLdPage(
+                        "Laptop Asus Vivobook 14 X1404VA-EB355W (Core 7 150U/ 16GB/ 512GB/ Win 11 Home)",
+                        "{\"price\":\"22290000\",\"availability\":\"https://schema.org/InStock\"}", ""))).phongVu();
+        assertEquals("phongvu.vn", source.domain());
+        Offer offer = source.search(ProductSpec.parse("asus vivobook 14 16gb 512gb"), ItemCondition.NEW).offers().get(0);
+        assertEquals(new BigDecimal("22290000"), offer.price());
+        assertEquals("Core 7-150U", offer.cpu());
+        assertTrue(offer.inStock());
+        assertTrue(offer.versionConfirmed());
+    }
+
+    @Test
+    void thinkProReadsVersionFromTheVersionButton() {
+        JsonLdShoppingSource source = (JsonLdShoppingSource) shops(Map.of()).thinkPro();
+        Offer offer = source.parsePage(jsonLdPage("Acer Gaming Nitro ProPanel ANV15-52-50RB",
+                        "{\"price\":30390000,\"availability\":\"https://schema.org/InStock\"}",
+                        "<button><span class=\"text-sm text-default\">Black / Core 5 210H, RTX 4050 6GB, 16GB, 512GB SSD, FHD 180Hz, Windows 11 / Mới, Full box</span></button>"),
+                "u", ProductSpec.parse("acer nitro anv15 rtx 4050 16gb 512gb")).offers().get(0);
+        assertEquals(16, offer.ramGb());
+        assertEquals(512, offer.storageGb());
+        assertEquals("RTX 4050", offer.gpu());
+        assertTrue(offer.versionConfirmed());
+    }
+
+    @Test
+    void diDongVietReadsLowestPriceOfUsedPhones() {
+        String url = "https://didongviet.vn/may-cu-gia-re/iphone-17-pro-max-512gb-cu-tray-xuoc.html";
+        Offer offer = ((JsonLdShoppingSource) shops(Map.of()).diDongViet()).parsePage(jsonLdPage("iPhone 17 Pro Max 512GB",
+                "{\"@type\":\"AggregateOffer\",\"lowPrice\":33390000,\"highPrice\":33990000,\"availability\":\"https://schema.org/InStock\"}", ""),
+                url, ProductSpec.parse("iphone 17 pro max 512gb")).offers().get(0);
+        assertEquals(new BigDecimal("33390000"), offer.price());
+        assertEquals(ItemCondition.USED, offer.condition());
+    }
+
+    @Test
+    void mediaMartKeepsOneColourAndCountsSoldOutPages() {
+        String site = "https://mediamart.vn/";
+        String slug = site + "smartphones/apple-iphone-17-pro-max-256gb-";
+        String inStock = ",\"availability\":\"http://schema.org/InStock\"}";
+        SourceResult result = shops(Map.of(
+                site + "sitemap_product_ph.xml", "<loc>" + slug + "bac</loc><loc>" + slug + "cam</loc>",
+                site + "sitemap_product_pm.xml", "<loc>" + slug + "xanh-dam</loc>",
+                site + "sitemap_product_pl.xml", "<loc>" + site + "tivi/lg</loc>",
+                slug + "bac", jsonLdPage("Apple iPhone 17 Pro Max 256GB (Bạc)", "{\"price\":\"33490000\"" + inStock, ""),
+                slug + "xanh-dam", jsonLdPage("Apple iPhone 17 Pro Max 256GB (Xanh Đậm)", "{\"price\":\"33290000\"" + inStock, ""),
+                slug + "cam", "<h1>Apple iPhone 17 Pro Max 256GB (Cam)</h1><b>Tạm Hết</b>")).mediaMart()
+                .search(ProductSpec.parse("iphone 17 pro max 256gb"), ItemCondition.NEW);
+        assertEquals(List.of(new BigDecimal("33290000")), result.offers().stream().map(Offer::price).toList());
+        assertEquals(1, result.unavailable());
+    }
+
+    @Test
+    void opensMorePagesWhenSitemapStillListsRemovedOnes() {
+        String site = "https://mediamart.vn/";
+        StringBuilder sitemap = new StringBuilder();
+        for (int i = 0; i < 12; i++) {
+            sitemap.append("<loc>").append(site).append("laptop/laptop-asus-vivobook-14-gone-").append(i).append("</loc>");
+        }
+        String live = site + "laptop/laptop-asus-vivobook-14-x1404va";
+        Map<String, String> pages = Map.of(
+                site + "sitemap_product_ph.xml", sitemap.toString(),
+                site + "sitemap_product_pm.xml", "<loc>" + live + "</loc>",
+                site + "sitemap_product_pl.xml", "",
+                live, jsonLdPage("Laptop Asus Vivobook 14 X1404VA 16GB/512GB",
+                        "{\"price\":22290000.0,\"availability\":\"https://schema.org/InStock\"}", ""));
+        ShoppingHttpClient http = new ShoppingHttpClient("test") {
+            @Override
+            public String get(String url) {
+                if (!pages.containsKey(url)) {
+                    throw new PageGoneException(url);
+                }
+                return pages.get(url);
+            }
+        };
+        SourceResult result = new JsonLdShops(http, catalog(pages), mapper).mediaMart()
+                .search(ProductSpec.parse("asus vivobook 14"), ItemCondition.NEW);
+        assertEquals(new BigDecimal("22290000"), result.offers().get(0).price());
+        assertEquals(12, result.unavailable());
+    }
 }

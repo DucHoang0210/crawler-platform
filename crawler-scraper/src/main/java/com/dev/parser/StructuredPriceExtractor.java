@@ -6,6 +6,7 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Locale;
 
 /**
@@ -87,9 +88,9 @@ public final class StructuredPriceExtractor {
         JsonNode offers = node.path("offers");
         JsonNode offer = offers.isArray() && !offers.isEmpty() ? offers.get(0) : offers;
         String rawPrice = firstNonBlank(
-                offer.path("price").asText(null),
-                offer.path("lowPrice").asText(null),
-                offer.path("priceSpecification").path("price").asText(null)
+                priceText(offer.path("price")),
+                priceText(offer.path("lowPrice")),
+                priceText(offer.path("priceSpecification").path("price"))
         );
         BigDecimal price = rawPrice == null ? null : VietnamesePriceParser.parse(rawPrice);
         if (price == null) {
@@ -101,7 +102,7 @@ public final class StructuredPriceExtractor {
             }
             return variant;
         }
-        String rawHigh = offer.path("highPrice").asText(null);
+        String rawHigh = priceText(offer.path("highPrice"));
         BigDecimal high = rawHigh == null ? null : VietnamesePriceParser.parse(rawHigh);
         return new Offer(
                 price,
@@ -109,6 +110,11 @@ public final class StructuredPriceExtractor {
                 parseAvailability(offer.path("availability").asText(null)),
                 node.path("name").asText(null)
         );
+    }
+
+    /** Hoàng Hà Mobile ghi 33490000.0; asText() đổi thành "3.349E7" và bị đọc nhầm là 3.349đ. */
+    private static String priceText(JsonNode node) {
+        return node.isNumber() ? node.decimalValue().setScale(0, RoundingMode.HALF_UP).toPlainString() : node.asText(null);
     }
 
     private static boolean typeContains(JsonNode type, String expected) {

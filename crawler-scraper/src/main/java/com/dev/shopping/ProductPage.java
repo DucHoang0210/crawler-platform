@@ -27,12 +27,17 @@ record ProductPage(Document document, String title, JsonNode product, Map<String
 
     /** Cho trang có JSON-LD không đáng tin: chỉ cần tiêu đề, thông số đọc từ bảng trên trang. */
     static ProductPage parseShown(String html, String url, ObjectMapper mapper, String row, String name, String value) {
+        ProductPage page = parseShown(html, url, mapper);
+        for (Element line : page.document().select(row)) {
+            page.details().putIfAbsent(line.select(name).text(), line.select(value).text());
+        }
+        return page;
+    }
+
+    static ProductPage parseShown(String html, String url, ObjectMapper mapper) {
         ProductPage page = read(html, mapper);
         if (page.title().isEmpty()) {
             throw new ScrapeFailedException("Trang không có tên sản phẩm: " + url, null);
-        }
-        for (Element line : page.document().select(row)) {
-            page.details().putIfAbsent(line.select(name).text(), line.select(value).text());
         }
         return page;
     }
@@ -105,6 +110,16 @@ record ProductPage(Document document, String title, JsonNode product, Map<String
 
     Integer reviewCount() {
         return rating() == null ? null : product.path("aggregateRating").path("reviewCount").asInt();
+    }
+
+    /** Số trong JSON-LD có trang ghi dạng chữ: "31999000.00". */
+    static BigDecimal amount(JsonNode node) {
+        String text = node.isNumber() ? node.decimalValue().toPlainString() : node.asText().trim();
+        if (!text.matches("\\d+(?:\\.\\d+)?")) {
+            return null;
+        }
+        BigDecimal value = new BigDecimal(text).setScale(0, java.math.RoundingMode.HALF_UP);
+        return value.signum() > 0 ? value : null;
     }
 
     static BigDecimal money(JsonNode node) {

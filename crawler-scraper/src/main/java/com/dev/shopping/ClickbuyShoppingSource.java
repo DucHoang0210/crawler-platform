@@ -38,8 +38,13 @@ public class ClickbuyShoppingSource extends SitemapShoppingSource {
     }
 
     @Override
-    String sitemapUrl() {
-        return SITE + "sitemap-product.xml";
+    public String domain() {
+        return "clickbuy.com.vn";
+    }
+
+    @Override
+    List<String> sitemapUrls() {
+        return List.of(SITE + "sitemap-product.xml");
     }
 
     @Override

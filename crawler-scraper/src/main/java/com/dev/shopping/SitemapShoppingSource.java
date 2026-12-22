@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 abstract class SitemapShoppingSource implements ShoppingSource {
 
     private static final int MAX_PAGES = 10;
+    private static final int MAX_ROUNDS = 3;
     private static final int PARALLEL_PAGES = 3;
     private static final Duration SKIP_STOPPED = Duration.ofHours(24);
 
@@ -31,7 +32,12 @@ abstract class SitemapShoppingSource implements ShoppingSource {
         this.catalog = catalog;
     }
 
-    abstract String sitemapUrl();
+    abstract List<String> sitemapUrls();
+
+    /** Sitemap con cần tải khi {@link #sitemapUrls()} là mục lục. */
+    Pattern sitemapParts() {
+        return null;
+    }
 
     /** Địa chỉ sản phẩm trong sitemap; nhóm số 1 là phần đường dẫn cần giữ. */
     abstract Pattern productUrl();
@@ -55,7 +61,7 @@ abstract class SitemapShoppingSource implements ShoppingSource {
     @Override
     public SourceResult search(ProductSpec query, ItemCondition condition) {
         Set<String> found = new LinkedHashSet<>();
-        List<String> paths = catalog.products(code() + ":products", sitemapUrl(), productUrl());
+        List<String> paths = catalog.products(code() + ":products", sitemapUrls(), sitemapParts(), productUrl());
         addCandidates(found, paths, query, condition);
         if (!conditionInPath()) {
             addCandidates(found, paths, query, condition == ItemCondition.NEW ? ItemCondition.USED : ItemCondition.NEW);
@@ -66,14 +72,23 @@ abstract class SitemapShoppingSource implements ShoppingSource {
         for (String url : found) {
             if (isStopped(url)) {
                 unavailable++;
-            } else if (urls.size() < MAX_PAGES) {
+            } else {
                 urls.add(url);
             }
         }
-        List<Page> pages = new ArrayList<>(load(urls, query));
+        // Sitemap có trang còn ghi nhiều máy đã gỡ: gặp trang ngừng bán thì mở tiếp trang khác thay vào
+        List<Page> pages = new ArrayList<>();
+        int opened = 0;
+        int selling = 0;
+        for (int round = 0; round < MAX_ROUNDS && selling < MAX_PAGES && opened < urls.size(); round++) {
+            List<String> batch = urls.subList(opened, Math.min(urls.size(), opened + MAX_PAGES - selling));
+            opened += batch.size();
+            pages.addAll(load(batch, query));
+            selling = (int) pages.stream().filter(page -> !page.stopped()).count();
+        }
         List<String> more = pages.stream().map(Page::versionUrls).flatMap(Collection::stream).distinct()
                 .filter(url -> !found.contains(url) && !isStopped(url))
-                .limit(MAX_PAGES - urls.size()).toList();
+                .limit(MAX_PAGES - selling).toList();
         pages.addAll(load(more, query));
 
         List<Offer> offers = new ArrayList<>();
@@ -86,14 +101,24 @@ abstract class SitemapShoppingSource implements ShoppingSource {
 
     private void addCandidates(Set<String> found, List<String> paths, ProductSpec query, ItemCondition condition) {
         Map<String, List<String>> bySlug = new LinkedHashMap<>();
-        paths.forEach(path -> bySlug.computeIfAbsent(path.substring(path.lastIndexOf('/') + 1), k -> new ArrayList<>()).add(path));
+        paths.forEach(path -> bySlug.computeIfAbsent(slug(path), k -> new ArrayList<>()).add(path));
         CellphonesShoppingSource.candidates(query, condition, List.copyOf(bySlug.keySet()))
                 .forEach(slug -> bySlug.get(slug).forEach(path -> found.add(url(path))));
     }
 
+    /** Bỏ mã nội bộ ở cuối đường dẫn: "--s260102080" (Phong Vũ), "-pid355086" (Viettel Store), "-ltau1043" (HACOM). */
+    private static String slug(String path) {
+        return path.substring(path.lastIndexOf('/') + 1).replaceFirst("(?:--[ps]\\d+|-pid\\d+|-lt[a-z]{2}\\d{4})$", "");
+    }
+
     private List<Page> load(List<String> urls, ProductSpec query) {
         return PageLoader.load(urls, PARALLEL_PAGES, url -> {
-            Page page = parsePage(http.get(url), url, query);
+            Page page;
+            try {
+                page = parsePage(http.get(url), url, query);
+            } catch (PageGoneException e) {
+                page = new Page(List.of(), true, List.of());
+            }
             if (page.stopped()) {
                 stopped.put(url, Instant.now().plus(SKIP_STOPPED));
             }

@@ -47,14 +47,18 @@ public record ProductSpec(
 
     private static final Pattern CPU = Pattern.compile(
             "\\b(?:(core\\s+)?ultra\\s+([579])(?:\\s+\\d{3}[a-z]{0,2})?"
-                    + "|core\\s+([3579])[\\s-]+(\\d{3}[a-z]{0,2})"
+                    + "|core\\s+([3579])[\\s-]+(\\d{3}(?!\\d*\\s*[gt]b)[a-z]{0,2})"
                     + "|i([3579])(?:[\\s-]*(\\d{4,5}[a-z]{0,2}\\d?))?"
-                    + "|(?:ryzen|r)\\s*([3579])(?:[\\s-]*(\\d{4}[a-z]{0,2}))?"
+                    + "|(?:ryzen(?:\\s+ai)?|r)\\s*([3579])(?:(?:\\s+ai)?[\\s-]*(\\d{3,4}(?!\\d*\\s*[gt]b)[a-z]{0,2}))?"
                     + "|m([1-9])(?:\\s+(pro|max|ultra))?)(?![a-z0-9])");
 
     /** Card rời, hoặc số nhân GPU của chip Apple ("8GPU", "GPU 10 lõi"). */
     private static final Pattern GPU = Pattern.compile(
-            "\\b(rtx|gtx|rx)\\s*(\\d{4})(?:\\s*(ti|super))?\\b|\\b(\\d{1,2})\\s*gpu\\b|\\bgpu\\s+(\\d{1,2})\\s+(?:loi|nhan)");
+            "\\b(rtx|gtx|rx)\\s*(\\d{4})(?:\\s*(ti|super))?\\b|\\b(\\d{1,2})(?:[\\s-]*core)?\\s*gpu\\b|\\bgpu\\s+(\\d{1,2})\\s+(?:loi|nhan)");
+
+    /** "RTX 5060 8GB": đây là bộ nhớ của card, không phải RAM máy. */
+    private static final Pattern GPU_MEMORY = Pattern.compile("\\b((?:rtx|gtx|rx)\\s*\\d{4}(?:\\s*(?:ti|super))?)\\s+(?:4|6|8|12|16|24)\\s*gb?\\b");
+    private static final Pattern WINDOWS = Pattern.compile("\\bwin(?:dows)?\\s*1[01](?:\\s*(?:pro|home))?\\b");
 
     private static final Pattern LAPTOP = Pattern.compile(
             "\\b(laptop|macbook|vivobook|zenbook|expertbook|proart|thinkpad|thinkbook|ideapad|legion|loq|yoga|inspiron|"
@@ -99,7 +103,10 @@ public record ProductSpec(
                 : PHONE.matcher(text).find() ? DeviceType.PHONE
                 : DeviceType.UNKNOWN;
 
-        Integer[] memory = readMemory(text);
+        Integer[] memory = readMemory(GPU_MEMORY.matcher(text).replaceAll("$1"));
+        if (memory[1] == null) {
+            memory = readMemory(text); // "RTX 4050, 16GB, 512GB": số sau tên card lại chính là RAM
+        }
 
         String cpu = null;
         String rest = text;
@@ -112,6 +119,7 @@ public record ProductSpec(
             }
         }
         String gpu = type == DeviceType.PHONE ? null : gpuName(text);
+        rest = WINDOWS.matcher(rest).replaceAll(" "); // "Win 11 Pro" không phải máy dòng Pro
         rest = GPU.matcher(rest).replaceAll(" ");
         rest = RAM_BEFORE.matcher(rest).replaceAll(" ");
         rest = PAIR.matcher(rest).replaceAll(" ");
@@ -166,7 +174,7 @@ public record ProductSpec(
     static String normalize(String raw) {
         String s = Normalizer.normalize(raw.toLowerCase(Locale.ROOT).replace('đ', 'd'), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "");
-        s = s.replace('\u00a0', ' ').replaceAll("[–—]", "-").replaceAll("[\"”″’'()\\[\\]|,_™®]", " ");
+        s = s.replace('\u00a0', ' ').replaceAll("[\u2010\u2011–—]", "-").replaceAll("[\"”″’'()\\[\\]|,_™®]", " ");
         s = s.replaceAll("\\bpro\\s*max\\b|\\bprm\\b", "pro max");
         s = s.replaceAll("\\b(?:ip|iphone)\\s*(\\d{1,2}|x[sr]?|se|air)", "iphone $1");
         s = s.replaceAll("\\b(iphone \\d{1,2})(pro|plus|mini)\\b", "$1 $2");

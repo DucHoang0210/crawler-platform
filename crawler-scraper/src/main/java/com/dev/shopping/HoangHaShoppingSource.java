@@ -34,8 +34,13 @@ public class HoangHaShoppingSource extends SitemapShoppingSource {
     }
 
     @Override
-    String sitemapUrl() {
-        return SITE + "sitemap.xml";
+    public String domain() {
+        return "hoanghamobile.com";
+    }
+
+    @Override
+    List<String> sitemapUrls() {
+        return List.of(SITE + "sitemap.xml");
     }
 
     @Override
