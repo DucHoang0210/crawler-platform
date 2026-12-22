@@ -25,6 +25,7 @@ Frontend nằm ở repo riêng (`crawler-web`), không thêm frontend vào repo 
 ## Quy ước
 - Lỗi: ném `IllegalArgumentException` (400), `EntityNotFoundException`/`NoSuchElementException` (404), `IllegalStateException` (422); handler trả `{error, message}`.
 - Gọi trang bán hàng bằng User-Agent khai đúng là bot: Tiki trả 403 cho User-Agent giả trình duyệt. robots.txt của CellphoneS cấm trang tìm kiếm, nên tìm qua sitemap (90 MB, lưu ở `public.shopping_cache`, tải lại mỗi tuần). FPT Shop cũng cấm trang tìm kiếm nên dùng sitemap ngành hàng.
+- Hoàng Hà Mobile, Clickbuy, Điện Thoại Hay (dienthoaihay.vn): tìm qua sitemap (`SitemapShoppingSource`). Clickbuy: JSON-LD có lúc sai giá nên đọc giá hiện trên trang; tồn kho cửa hàng nằm ở địa chỉ bị robots.txt cấm (`/*?`), đừng gọi. Điện Thoại Hay ghi máy "siêu lướt", đã kích hoạt là hàng mới; ta xếp vào máy cũ.
 - TGDĐ và ĐMX: giá JSON-LD có lúc sai nên đọc giá hiện trên trang trước (`MwgShownPrice`). TGDĐ yêu cầu cách 5 giây giữa hai lần gọi (`crawler.shopping.tgdd-delay-ms`).
 - Lazada và TikTok Shop trả về bước xác minh chống bot: không cào, không tìm cách lách. Muốn có thì dùng API chính thức của sàn.
 - Tiki và TGDĐ chặn IP nước ngoài/datacenter: test crawl thật trên máy ở Việt Nam. Logic parse có unit test với fixture.

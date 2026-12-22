@@ -20,6 +20,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Tìm một sản phẩm trên mọi trang hỗ trợ và so sánh các nơi bán. */
 @Slf4j
@@ -29,7 +31,13 @@ public class ShoppingSearchService {
 
     static final Duration FRESH = Duration.ofMinutes(30);
     /** Đổi số này khi thay cách ghép sản phẩm, để không dùng lại kết quả ghép theo cách cũ. */
-    private static final String CACHE_VERSION = "v1";
+    private static final String CACHE_VERSION = "v2";
+    /** Mỗi trang một luồng: pool mặc định của Java ít luồng hơn số trang nên có trang phải xếp hàng chờ. */
+    private static final ExecutorService SEARCHERS = Executors.newCachedThreadPool(task -> {
+        Thread thread = new Thread(task, "shopping-search");
+        thread.setDaemon(true);
+        return thread;
+    });
     private static final int MAX_QUERY_LENGTH = 150;
 
     private final List<ShoppingSource> sources;
@@ -82,7 +90,7 @@ public class ShoppingSearchService {
         ItemCondition wanted = condition != null ? condition : query.condition();
 
         List<CompletableFuture<Outcome>> running = sources.stream()
-                .map(source -> CompletableFuture.supplyAsync(() -> searchOne(source, query, wanted)))
+                .map(source -> CompletableFuture.supplyAsync(() -> searchOne(source, query, wanted), SEARCHERS))
                 .toList();
         List<Outcome> outcomes = running.stream().map(CompletableFuture::join).toList();
 

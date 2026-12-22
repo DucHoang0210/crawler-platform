@@ -79,7 +79,7 @@ public record ProductSpec(
 
     private static final Pattern USED = Pattern.compile(
             "\\b(da kich hoat|dkh|da qua su dung|qua su dung|like new|likenew|refurbished|tan trang|trung bay|"
-                    + "doi bao hanh|hang cu|may cu|9\\d\\s?%|cu dep|cu tray xuoc|cu xuoc can)");
+                    + "doi bao hanh|sieu luot|may luot|hang cu|may cu|9\\d\\s?%|cu dep|cu tray xuoc|cu xuoc can)");
     private static final Pattern CU_WITH_ACCENT = Pattern.compile("(?iu)(?<!\\p{L})cũ(?!\\p{L})");
 
     public static ProductSpec parse(String raw) {
@@ -150,6 +150,16 @@ public record ProductSpec(
         String graphics = gpu == null && type == DeviceType.LAPTOP && gpuText != null ? gpuName(normalize(gpuText)) : gpu;
         return new ProductSpec(type, brand, modelTokens, storage, ram, chip, graphics, fiveG,
                 Boolean.TRUE.equals(used) ? ItemCondition.USED : condition, accessory);
+    }
+
+    /** Thay bộ nhớ bằng của phiên bản cụ thể; null thì giữ nguyên. */
+    ProductSpec withMemory(Integer storage, Integer ram) {
+        return new ProductSpec(type, brand, modelTokens, storage != null ? storage : storageGb, ram != null ? ram : ramGb,
+                cpu, gpu, fiveG, condition, accessory);
+    }
+
+    ProductSpec withCondition(ItemCondition value) {
+        return new ProductSpec(type, brand, modelTokens, storageGb, ramGb, cpu, gpu, fiveG, value, accessory);
     }
 
     /** Chữ thường, bỏ dấu, thống nhất các cách viết hay gặp của cùng một dòng máy. */

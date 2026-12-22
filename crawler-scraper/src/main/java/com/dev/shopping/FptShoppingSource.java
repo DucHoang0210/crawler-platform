@@ -1,6 +1,5 @@
 package com.dev.shopping;
 
-import com.dev.engine.ScrapeFailedException;
 import com.dev.shopping.ProductMatcher.Match;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -9,8 +8,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,16 +26,14 @@ public class FptShoppingSource implements ShoppingSource {
     static final String SITE = "https://fptshop.com.vn/";
     private static final String PHONES = "dien-thoai";
     private static final String LAPTOPS = "may-tinh-xach-tay";
-    private static final Duration REFRESH = Duration.ofDays(1);
     private static final int MAX_PAGES = 12; // tên trong sitemap thường thiếu RAM, card nên phải mở trang mới biết
     private static final int PARALLEL_PAGES = 4;
 
-    private static final Pattern LOC = Pattern.compile("<loc>\\s*" + Pattern.quote(SITE) + "([^<\\s]+)\\s*</loc>");
     private static final Pattern STREAMED = Pattern.compile("^\\s*self\\.__next_f\\.push\\((\\[.*])\\)\\s*;?\\s*$", Pattern.DOTALL);
     private static final Pattern SKU_START = Pattern.compile("\\{\"code\":\"\\d+\",\"name\":\"");
 
     private final ShoppingHttpClient http;
-    private final ShoppingCacheStore cache;
+    private final SitemapCatalog catalog;
     private final ObjectMapper mapper;
 
     @Override
@@ -76,30 +71,8 @@ public class FptShoppingSource implements ShoppingSource {
     }
 
     private List<String> slugs(String category) {
-        String key = "FPT:" + category;
-        ShoppingCacheStore.Entry saved = cache.get(key).orElse(null);
-        if (saved != null && saved.fetchedAt().isAfter(Instant.now().minus(REFRESH))) {
-            return saved.payload().lines().toList();
-        }
-        try {
-            Matcher m = LOC.matcher(http.get(SITE + "products/sitemap-" + category + ".xml"));
-            List<String> slugs = new ArrayList<>();
-            while (m.find()) {
-                if (m.group(1).startsWith(category + "/")) {
-                    slugs.add(m.group(1).substring(category.length() + 1));
-                }
-            }
-            if (slugs.isEmpty()) {
-                throw new ScrapeFailedException("Sitemap FPT Shop không có sản phẩm nào", null);
-            }
-            cache.put(key, String.join("\n", slugs));
-            return slugs;
-        } catch (ScrapeFailedException e) {
-            if (saved != null) {
-                return saved.payload().lines().toList();
-            }
-            throw e;
-        }
+        return catalog.products("FPT:" + category, SITE + "products/sitemap-" + category + ".xml",
+                Pattern.compile(Pattern.quote(SITE + category + "/") + "([^/]+)"));
     }
 
     /** stopped: đúng sản phẩm đang tìm nhưng trang không còn giá. */
@@ -113,7 +86,7 @@ public class FptShoppingSource implements ShoppingSource {
         for (JsonNode sku : skus(page)) {
             Offer offer = skuOffer(page, sku, query);
             if (offer != null) {
-                cheapest.merge(offer.storageGb() + "/" + offer.ramGb(), offer, FptShoppingSource::better);
+                cheapest.merge(offer.storageGb() + "/" + offer.ramGb(), offer, Offer::better);
             }
         }
         if (!cheapest.isEmpty()) {
@@ -183,12 +156,5 @@ public class FptShoppingSource implements ShoppingSource {
             }
         }
         return List.copyOf(skus.values());
-    }
-
-    private static Offer better(Offer a, Offer b) {
-        if (a.inStock() != b.inStock()) {
-            return a.inStock() ? a : b;
-        }
-        return b.price().compareTo(a.price()) < 0 ? b : a;
     }
 }

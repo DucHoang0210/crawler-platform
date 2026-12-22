@@ -135,7 +135,11 @@ class ShoppingSourcesTest {
     }
 
     private FptShoppingSource fpt(Map<String, String> pages) {
-        return new FptShoppingSource(fakeHttp(pages), new ShoppingCacheStore() {
+        return new FptShoppingSource(fakeHttp(pages), catalog(pages), mapper);
+    }
+
+    private static SitemapCatalog catalog(Map<String, String> pages) {
+        return new SitemapCatalog(fakeHttp(pages), new ShoppingCacheStore() {
             @Override
             public Optional<Entry> get(String key) {
                 return Optional.empty();
@@ -144,7 +148,7 @@ class ShoppingSourcesTest {
             @Override
             public void put(String key, String payload) {
             }
-        }, mapper);
+        });
     }
 
     @Test
@@ -274,5 +278,111 @@ class ShoppingSourcesTest {
                 .search(ProductSpec.parse("samsung s26 ultra 256gb"), ItemCondition.NEW);
         assertTrue(result.offers().isEmpty());
         assertEquals(1, result.unavailable());
+    }
+
+    private static String clickbuyPage(String title, String shown) {
+        return """
+                <html><h1>%s</h1><script type="application/ld+json">{"@type":"Product","offers":{"price":"23990000",
+                "availability":"https://schema.org/InStock"},}</script>%s
+                <a class="cb-picktile" href="/iphone-16-pro-max-cu.html"><span>256GB</span></a>
+                <a class="cb-picktile" href="/iphone-16-pro-max-512gb-cu.html"><span>512GB</span></a></html>"""
+                .formatted(title, shown.isEmpty() ? "" : "<strong data-cb-price>" + shown + "</strong>");
+    }
+
+    @Test
+    void clickbuyUsesShownPriceAndFollowsOtherVersions() {
+        String site = "https://clickbuy.com.vn/";
+        // JSON-LD của trang thật có lúc sai cú pháp và sai giá; bản 512GB không có trong sitemap
+        Map<String, String> pages = Map.of(
+                site + "sitemap-product.xml", "<loc>" + site + "iphone-16-pro-max-cu.html</loc><loc>" + site
+                        + "iphone-16-pro-max.html</loc><loc>" + site + "op-lung-iphone-16-pro-max-cu.html</loc>",
+                site + "iphone-16-pro-max-cu.html", clickbuyPage("iPhone 16 Pro Max Cũ 256GB cũ đẹp 99%", "22.490.000₫"),
+                site + "iphone-16-pro-max-512gb-cu.html", clickbuyPage("iPhone 16 Pro Max 512GB cũ đẹp 99%", "25.490.000₫")
+                        .replace("InStock", "PreOrder"));
+        ClickbuyShoppingSource source = new ClickbuyShoppingSource(fakeHttp(pages), catalog(pages), mapper);
+
+        Offer first = source.search(ProductSpec.parse("iphone 16 pro max 256gb"), ItemCondition.USED).offers().get(0);
+        assertEquals(new BigDecimal("22490000"), first.price());
+        assertEquals(ItemCondition.USED, first.condition());
+        assertTrue(first.inStock());
+
+        List<Offer> larger = source.search(ProductSpec.parse("iphone 16 pro max 512gb"), ItemCondition.USED).offers();
+        assertEquals(1, larger.size());
+        assertEquals(new BigDecimal("25490000"), larger.get(0).price());
+        assertFalse(larger.get(0).inStock());
+
+        SitemapShoppingSource.Page stopped = source.parsePage(clickbuyPage("iPhone 17 Pro Max 1TB Chính hãng", ""), "u",
+                ProductSpec.parse("iphone 17 pro max 1tb"));
+        assertTrue(stopped.stopped());
+    }
+
+    @Test
+    void hoangHaReadsThePriceOfThisProductAndSkipsCategoryPages() {
+        String site = "https://hoanghamobile.com/";
+        String related = "<a href=\"/dien-thoai/iphone-17\">iPhone 17</a><p data-product-price>27.990.000đ</p>";
+        Map<String, String> pages = Map.of(
+                site + "sitemap.xml", "<loc>" + site + "dien-thoai/iphone-17-pro-max</loc><loc>" + site
+                        + "dien-thoai-di-dong/iphone-17-pro-max</loc><loc>" + site + "thay/gx-oled-iphone-17-pro-max</loc>",
+                site + "dien-thoai/iphone-17-pro-max", """
+                        <h1>iPhone 17 Pro Max 256GB - Chính hãng Apple Việt Nam</h1>
+                        <script type="application/ld+json">{"@type":"Product","image":["https://i.hoanghamobile.vn/a.jpg"],
+                        "offers":{"price":33490000.0,"availability":"https://schema.org/InStock"},
+                        "aggregateRating":{"ratingValue":4.6,"reviewCount":22}}</script>
+                        <div data-product-normal-price-row><p data-product-price> 33.490.000đ </p>
+                        <span data-product-last-price-value>37.990.000đ</span></div>""" + related,
+                site + "dien-thoai-di-dong/iphone-17-pro-max", "<h1>iPhone 17 Pro Max</h1>" + related);
+        HoangHaShoppingSource source = new HoangHaShoppingSource(fakeHttp(pages), catalog(pages), mapper);
+        SitemapShoppingSource.Page stopped = source.parsePage("<h1>Xiaomi 17T 12GB/256GB</h1><p>Sản phẩm ngừng kinh doanh</p>" + related,
+                "u", ProductSpec.parse("xiaomi 17t 256gb"));
+        assertTrue(stopped.stopped());
+        assertTrue(stopped.offers().isEmpty());
+        SourceResult result = source.search(ProductSpec.parse("iphone 17 pro max 256gb"), ItemCondition.NEW);
+
+        assertEquals(1, result.offers().size());
+        Offer offer = result.offers().get(0);
+        assertEquals(new BigDecimal("33490000"), offer.price());
+        assertEquals(new BigDecimal("37990000"), offer.originalPrice());
+        assertEquals("https://i.hoanghamobile.vn/a.jpg", offer.imageUrl());
+        assertEquals(22, offer.reviewCount());
+        assertTrue(offer.inStock());
+    }
+
+    private static String dienThoaiHayPage(String title, String condition, String... variants) {
+        return """
+                <h1>%s</h1><script type="application/ld+json">{"@context":"x","@graph":[{"@type":"Product","name":"x"}]}</script>
+                <script type="application/json" data-ds-matrix>{"condition":"%s","variants":[%s]}</script>"""
+                .formatted(title, condition, String.join(",", variants));
+    }
+
+    private static String variant(String label, int price, String stock) {
+        return "{\"label\":\"%s\",\"price\":{\"price\":%d,\"list\":39290000},\"stock\":{\"status\":\"%s\"}}"
+                .formatted(label, price, stock);
+    }
+
+    @Test
+    void dienThoaiHayTreatsActivatedPhonesAsUsed() {
+        String site = "https://dienthoaihay.vn/";
+        Map<String, String> pages = Map.of(
+                site + "sitemaps/san-pham-1.xml", "<loc>" + site + "dien-thoai/apple-iphone-17-pro-max</loc>",
+                site + "dien-thoai/apple-iphone-17-pro-max", dienThoaiHayPage("iPhone 17 Pro Max chính hãng Việt Nam siêu lướt", "new",
+                        variant("256GB · Trắng", 30290000, "in_stock"), variant("256GB · Cam", 29990000, "in_stock"),
+                        variant("256GB · Xanh", 28990000, "coming_soon"), variant("512GB · Cam", 34990000, "out_of_stock")));
+        DienThoaiHayShoppingSource source = new DienThoaiHayShoppingSource(fakeHttp(pages), catalog(pages), mapper);
+        ProductSpec query = ProductSpec.parse("iphone 17 pro max 256gb");
+        assertTrue(source.search(query, ItemCondition.NEW).offers().isEmpty());
+        List<Offer> used = source.search(query, ItemCondition.USED).offers();
+        assertEquals(1, used.size());
+        assertEquals(new BigDecimal("29990000"), used.get(0).price());
+        assertEquals("Cam", used.get(0).option());
+        assertTrue(used.get(0).versionConfirmed());
+
+        // Cùng một trang có cả máy chưa kích hoạt (mới) và đã kích hoạt
+        List<Offer> both = source.parsePage(dienThoaiHayPage("iPhone 13 chính hãng VN/A siêu lướt", "new",
+                variant("128GB / Chưa kích hoạt · Đen", 8190000, "in_stock"), variant("128GB / Đã kích hoạt · Đen", 7990000, "in_stock")),
+                "u", ProductSpec.parse("iphone 13 128gb")).offers();
+        assertEquals(List.of(ItemCondition.NEW, ItemCondition.USED), both.stream().map(Offer::condition).toList());
+
+        assertTrue(source.parsePage(dienThoaiHayPage("Samsung Galaxy Z Fold3 5G chính hãng", "new",
+                variant("12GB / 256GB · Đen", 23990000, "discontinued")), "u", ProductSpec.parse("galaxy z fold 3")).stopped());
     }
 }
