@@ -45,7 +45,8 @@ public class TikiPriceScraper implements PriceScraper {
         String apiUrl = apiUrl(url);
         HttpRequest request = HttpRequest.newBuilder(URI.create(apiUrl))
                 .timeout(Duration.ofSeconds(20))
-                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+                // Tường lửa của Tiki trả 403 cho User-Agent giả trình duyệt, nên khai đúng là bot
+                .header("User-Agent", "PriceCompareBot/1.0")
                 .header("Accept", "application/json")
                 .header("Accept-Language", "vi-VN,vi;q=0.9")
                 .header("Referer", url)

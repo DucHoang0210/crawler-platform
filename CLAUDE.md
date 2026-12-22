@@ -8,6 +8,7 @@ Frontend nằm ở repo riêng (`crawler-web`), không thêm frontend vào repo 
 - `crawler-core`: entity, repository, DTO dùng chung. Không có servlet/security ở đây.
 - `crawler-multitenancy`: `TenantContext`, `TenantInterceptor` (đọc `X-Tenant-ID`), `TenantExecutionService` (chạy code trong schema tenant).
 - `crawler-scraper`: `PriceScraper` theo platform (`TIKI`, `TGDD`/`DMX`, ...), chọn qua `PriceScraperRegistry`; `PlatformDetector` đoán platform từ URL; fallback `GenericSelectorPriceScraper` đọc selector từ bảng `public.crawler_domain_config`. `DynamicScraper` dùng Playwright.
+- Tìm hàng cho người mua (`com.dev.shopping` trong `crawler-scraper`, `GET /api/v1/shopping/search`, không cần `X-Tenant-ID`): `ProductSpec` đọc tên sản phẩm, `ProductMatcher` quyết định có đúng sản phẩm không, `OfferComparer` gom theo phiên bản và chọn nơi mua. Thêm trang mới: thêm một bean `ShoppingSource`. Sửa cách ghép thì thêm tên thật vào `ProductMatcherTest` và tăng `CACHE_VERSION` trong `ShoppingSearchService`.
 - `crawler-scheduler`: Quartz (job store JDBC, bảng `QRTZ_*`). `crawler-notification`: outbox + sender TELEGRAM/ERP. `crawler-storage`: MinIO lưu evidence HTML. `crawler-ai`: Gemini sentiment.
 
 ## Đa tenant
@@ -23,6 +24,7 @@ Frontend nằm ở repo riêng (`crawler-web`), không thêm frontend vào repo 
 
 ## Quy ước
 - Lỗi: ném `IllegalArgumentException` (400), `EntityNotFoundException`/`NoSuchElementException` (404), `IllegalStateException` (422); handler trả `{error, message}`.
+- Gọi trang bán hàng bằng User-Agent khai đúng là bot: Tiki trả 403 cho User-Agent giả trình duyệt. robots.txt của CellphoneS cấm trang tìm kiếm, nên tìm qua sitemap (90 MB, lưu ở `public.shopping_cache`, tải lại mỗi tuần).
 - Tiki và TGDĐ chặn IP nước ngoài/datacenter: test crawl thật trên máy ở Việt Nam. Logic parse có unit test với fixture.
 - `platform = DEMO` cho giá giả lập khi không cần crawl thật.
 - File dùng LF. Commit message tiếng Anh, kiểu `fix: ...`, `feat: ...`.

@@ -82,6 +82,10 @@ public class TenantInterceptor
                         "/api/v1/tenants/my-tenants"
                 )
 
+                        || path.startsWith(
+                        "/api/v1/shopping/"
+                )
+
                         || path.equals(
                         "/error"
                 )

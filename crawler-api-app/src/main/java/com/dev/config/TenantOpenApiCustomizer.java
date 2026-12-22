@@ -116,6 +116,15 @@ public class TenantOpenApiCustomizer {
         }
 
 
+        // Người mua tìm sản phẩm, không thuộc tenant nào
+        if (path.startsWith(
+                "/api/v1/shopping/"
+        )) {
+
+            return false;
+        }
+
+
         // =====================================================
         // TẤT CẢ BUSINESS API CÒN LẠI
         // =====================================================
