@@ -118,4 +118,161 @@ class ShoppingSourcesTest {
         assertTrue(result.offers().isEmpty());
         assertEquals(1, result.unavailable());
     }
+
+    private static String fptPage(String title, String details, String streamed) {
+        return """
+                <html><h1>%s</h1><script type="application/ld+json">{"@type":"Product","name":"x","image":"https://cdn2.fptshop.com.vn/a.png",
+                "aggregateRating":{"ratingValue":"4.9","reviewCount":893},"additionalProperty":[%s],
+                "offers":{"price":47990000,"availability":"https://schema.org/InStock"}}</script>
+                <script>self.__next_f.push([1,"%s"])</script></html>""".formatted(title, details, streamed);
+    }
+
+    private static String fptSku(String code, String name, String colour, String storage, int stock, int price) {
+        String full = name + " " + storage;
+        return ("{\"code\":\"" + code + "\",\"name\":\"" + full + " " + colour + "\",\"displayName\":\"" + full
+                + "\",\"slug\":\"dien-thoai/samsung-galaxy-s26-ultra?sku=" + code + "\",\"units\":[{\"code\":8}],\"inventory\":" + stock
+                + ",\"price\":" + price + "},").replace("\"", "\\\"");
+    }
+
+    private FptShoppingSource fpt(Map<String, String> pages) {
+        return new FptShoppingSource(fakeHttp(pages), new ShoppingCacheStore() {
+            @Override
+            public Optional<Entry> get(String key) {
+                return Optional.empty();
+            }
+
+            @Override
+            public void put(String key, String payload) {
+            }
+        }, mapper);
+    }
+
+    @Test
+    void fptReadsPriceAndStockOfTheWantedVersion() {
+        String site = "https://fptshop.com.vn/";
+        String name = "Samsung Galaxy S26 Ultra 5G 12GB";
+        SourceResult result = fpt(Map.of(
+                site + "products/sitemap-dien-thoai.xml", "<loc>" + site + "dien-thoai/samsung-galaxy-s26-ultra</loc>"
+                        + "<loc>" + site + "dien-thoai/samsung-galaxy-s26</loc><loc>" + site + "dien-thoai/iphone-17</loc>",
+                site + "dien-thoai/samsung-galaxy-s26-ultra", fptPage(name + " 256GB",
+                        "{\"name\":\"RAM\",\"value\":\"12 GB\"}",
+                        "[" + fptSku("00925456", name, "Đen", "256GB", 0, 30990000) + fptSku("00925452", name, "Tím", "256GB", 326, 31990000)
+                                + fptSku("00925455", name, "Xanh", "512GB", 23, 35990000))))
+                .search(ProductSpec.parse("samsung galaxy s26 ultra 256gb"), ItemCondition.NEW);
+
+        assertEquals(1, result.offers().size());
+        Offer offer = result.offers().get(0);
+        assertEquals(new BigDecimal("31990000"), offer.price()); // màu rẻ hơn đã hết hàng
+        assertEquals("Tím", offer.option());
+        assertEquals(326, offer.stockQuantity());
+        assertEquals(12, offer.ramGb());
+        assertEquals(893, offer.reviewCount());
+        assertEquals(site + "dien-thoai/samsung-galaxy-s26-ultra?sku=00925452", offer.url());
+        assertTrue(offer.versionConfirmed());
+    }
+
+    @Test
+    void fptLaptopReadsSpecsFromHeading() {
+        List<Offer> offers = fpt(Map.of()).parsePage(fptPage(
+                "Laptop Asus TUF Gaming A14 FA401UH-RG001W R7 260/AI/16GB/512GB/14\"2.5K/Nvidia GeForce RTX5050 8GB/Win11",
+                "{\"name\":\"RAM\",\"value\":\"16 GB\"}", "x"), "u", ProductSpec.parse("asus tuf gaming a14")).offers();
+        assertEquals(1, offers.size());
+        assertEquals(new BigDecimal("47990000"), offers.get(0).price());
+        assertEquals(16, offers.get(0).ramGb());
+        assertEquals(512, offers.get(0).storageGb());
+        assertEquals("RTX 5050", offers.get(0).gpu());
+        assertNull(offers.get(0).stockQuantity());
+
+        // Khác card là khác máy, không phải máy đã ngừng bán
+        FptShoppingSource.Page other = fpt(Map.of()).parsePage(fptPage("Laptop Asus TUF Gaming A14 16GB/512GB/RTX5050 8GB",
+                "", "x"), "u", ProductSpec.parse("asus tuf gaming a14 rtx 4050"));
+        assertTrue(other.offers().isEmpty());
+        assertFalse(other.stopped());
+    }
+
+    private static String mwgPage(String title, String storage, String jsonLdPrice, String shownPrice) {
+        return """
+                <html><h1>%s</h1><script type="application/ld+json">{"@type":"ProductGroup","name":"x",
+                "aggregateRating":{"ratingValue":4.9,"reviewCount":13},
+                "additionalProperty":[{"name":"RAM","value":"12 GB"},{"name":"<a href=\\"/x\\">Dung lượng lưu trữ</a>","value":"%s"}],
+                "hasVariant":[{"image":[{"url":"https://cdn.tgdd.vn/a.jpg"}],"offers":{"price":%s,"availability":"https://schema.org/InStock"}},
+                {"url":"https://www.dienmayxanh.com/dien-thoai/khac"}]}</script>
+                <div><div class="a">Tạm tính</div><div class="b">%s</div></div><span>Đã bán 30,8k</span></html>"""
+                .formatted(title, storage, jsonLdPrice, shownPrice);
+    }
+
+    private static final String DMX = "https://www.dienmayxanh.com/";
+    private static final String S26 = "samsung-galaxy-s26-ultra-12gb-256gb";
+    private static final String DMX_RESULTS = """
+            <a href='/dien-thoai/samsung-galaxy-s26-ultra-12gb-512gb' data-name="&#x110;i&#x1EC7;n tho&#x1EA1;i Samsung Galaxy S26 Ultra 5G 12GB/512GB" data-price="34550000.0"></a>
+            <a href='/dien-thoai/samsung-galaxy-s26-ultra-12gb-256gb' data-name="Điện thoại Samsung Galaxy S26 Ultra 5G 12GB/256GB" data-price="30670000.0"></a>
+            <a href='/dien-thoai/samsung-galaxy-s26-12gb-256gb' data-name="Điện thoại Samsung Galaxy S26 5G 12GB/256GB"></a>
+            <a href='/mieng-dan-man-hinh/mieng-dan-s26-ultra' data-name="Miếng dán Galaxy S26 Ultra"></a>""";
+
+    @Test
+    void mwgUsesThePriceShownToTheBuyerOnBothSites() {
+        String page = mwgPage("Điện thoại Samsung Galaxy S26 Ultra 5G 12GB/256GB", "256 GB", "34170000", "31.990.000<!-- --> đ");
+        ShoppingHttpClient http = fakeHttp(Map.of(DMX + "tim-kiem?key=", DMX_RESULTS, DMX + "dien-thoai/" + S26, page,
+                "https://www.thegioididong.com/dtdd/" + S26, page));
+        MwgSearch search = new MwgSearch(http);
+        for (ShoppingSource source : List.of(new DmxShoppingSource(http, search, mapper), new TgddShoppingSource(http, search, mapper, 0))) {
+            SourceResult result = source.search(ProductSpec.parse("samsung s26 ultra 256gb"), ItemCondition.NEW);
+            assertEquals(1, result.offers().size(), source.code());
+            Offer offer = result.offers().get(0);
+            assertEquals(new BigDecimal("31990000"), offer.price());
+            assertEquals(256, offer.storageGb());
+            assertEquals(12, offer.ramGb());
+            assertEquals(30_800, offer.soldCount());
+            assertEquals("https://cdn.tgdd.vn/a.jpg", offer.imageUrl());
+            assertTrue(offer.inStock());
+            assertTrue(offer.versionConfirmed());
+        }
+    }
+
+    @Test
+    void mwgReadsLinksWhenSearchJumpsToTheProductPage() {
+        String links = "<a href=\"/dien-thoai/iphone-17-pro-max\"></a><a href=\"" + DMX + "dien-thoai/iphone-17-pro-max-512gb?x=1\"></a>"
+                + "<a href=\"/dien-thoai/iphone-17-pro\"></a><a href=\"/kinh-nghiem-hay/iphone-17-pro-max-1\"></a>";
+        MwgSearch search = new MwgSearch(fakeHttp(Map.of(DMX, links)));
+        assertEquals(List.of("iphone-17-pro-max"), search.find(ProductSpec.parse("iphone 17 pro max 256gb")).stream()
+                .map(MwgSearch.Product::slug).toList());
+        assertEquals(2, search.find(ProductSpec.parse("iphone 17 pro max")).size());
+    }
+
+    @Test
+    void mwgSearchDropsTheWordCoreAndOpensSellingProductsFirst() {
+        MwgSearch search = new MwgSearch(fakeHttp(Map.of(DMX + "tim-kiem?key=asus+vivobook+s14+ultra+5", """
+                <a href='/laptop/asus-s3407ca-cu' data-name="Laptop Asus Vivobook S14 S3407CA (Ultra 5 225H, 16GB, 512GB)" data-price="0"></a>
+                <a href='/laptop/asus-s3407ca-ly095ws' data-name="Laptop Asus Vivobook S14 S3407CA - LY095WS (Ultra 5 225H, 16GB, 512GB, Win11)" data-price="25990000.0"></a>""")));
+        assertEquals(List.of("asus-s3407ca-ly095ws", "asus-s3407ca-cu"),
+                search.find(ProductSpec.parse("asus vivobook s14 ultra 5 16gb 512gb")).stream().map(MwgSearch.Product::slug).toList());
+    }
+
+    @Test
+    void mwgReadsLandingPageOfFlagships() {
+        String html = """
+                <script type="application/ld+json">{"@type":"ProductGroup","name":"Điện thoại OPPO Find X10 5G",
+                "additionalProperty":[{"name":"RAM","value":"12 GB"},{"name":"Dung lượng lưu trữ","value":"256 GB"}],
+                "hasVariant":[{"name":"OPPO Find X10 5G 12GB/256GB Titan","offers":{"price":31290000,"availability":"https://schema.org/InStock"}}]}</script>
+                <p><span>Giá:</span><span>34.990.000₫</span></p>""";
+        DmxShoppingSource source = new DmxShoppingSource(fakeHttp(Map.of()), null, mapper);
+        ProductSpec query = ProductSpec.parse("oppo find x10 256gb");
+        Offer offer = source.parsePage(html, "u", query).offer();
+        assertEquals(new BigDecimal("34990000"), offer.price());
+        assertEquals(256, offer.storageGb());
+        // Còn bán mà không đọc được giá thì báo lỗi, không được coi là đã ngừng bán
+        assertThrows(com.dev.engine.ScrapeFailedException.class,
+                () -> source.parsePage(html.replace("Giá:", ""), "u", query));
+    }
+
+    @Test
+    void mwgPageWithoutShownPriceIsUnavailable() {
+        String url = DMX + "dien-thoai/" + S26;
+        ShoppingHttpClient http = fakeHttp(Map.of(DMX + "tim-kiem?key=", DMX_RESULTS, url,
+                mwgPage("Điện thoại Samsung Galaxy S26 Ultra 5G 12GB/256GB", "256 GB", "0", "").replace("InStock", "OutOfStock")));
+        SourceResult result = new DmxShoppingSource(http, new MwgSearch(http), mapper)
+                .search(ProductSpec.parse("samsung s26 ultra 256gb"), ItemCondition.NEW);
+        assertTrue(result.offers().isEmpty());
+        assertEquals(1, result.unavailable());
+    }
 }
