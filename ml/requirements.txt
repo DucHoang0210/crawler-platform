@@ -1,0 +1,8 @@
+# Cài torch riêng TRƯỚC, bản có GPU (xem README, bước 0). "pip install torch" trên Windows chỉ ra bản CPU.
+torch>=2.8
+transformers>=5.0
+accelerate>=1.0
+scikit-learn>=1.6
+pandas>=2.2
+pyarrow>=17
+py_vncorenlp>=0.1.4
