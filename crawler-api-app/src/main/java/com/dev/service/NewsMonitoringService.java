@@ -1,71 +1,48 @@
 package com.dev.service;
 
-import com.dev.domain.DomainConfig;
 import com.dev.dto.GeminiSentimentResult;
 import com.dev.dto.NewsScanResponse;
 import com.dev.dto.NewsScanResultItem;
-import com.dev.repository.DomainConfigRepository;
+import com.dev.news.NewsArticleCollector;
+import com.dev.sentiment.SentimentAnalyzer;
 import lombok.RequiredArgsConstructor;
-import org.jsoup.Jsoup;
-import org.jsoup.nodes.Document;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.text.Normalizer;
+import java.net.URI;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 
+/**
+ * Tìm bài báo mới có nhắc tới từ khóa và chấm cảm xúc của từng bài.
+ */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class NewsMonitoringService {
-    private static final Set<Long> ALLOWED_DOMAIN_IDS = Set.of(3L, 4L);
 
-    private final DomainConfigRepository domainConfigRepository;
-    private final ScraperFacadeService scraperFacadeService;
-    private final GeminiSentimentService geminiSentimentService;
+    /** Mỗi bài tốn một lượt gọi AI; giữ trong hạn mức miễn phí của Gemini. */
+    static final int MAX_AI_CALLS = 10;
+
+    private final NewsArticleCollector articleCollector;
+    private final SentimentAnalyzer sentimentAnalyzer;
 
     public NewsScanResponse scanByKeyword(String keywordInput) {
         if (keywordInput == null || keywordInput.isBlank()) {
             throw new IllegalArgumentException("keyword is required.");
         }
-
         String keyword = keywordInput.trim();
-        List<DomainConfig> domains = domainConfigRepository.findAll()
-                .stream()
-                .filter(domain -> domain.getId() != null && ALLOWED_DOMAIN_IDS.contains(domain.getId()))
-                .collect(Collectors.toList());
+
+        // Các báo đọc song song; trong một báo thì đọc lần lượt từng bài
+        List<NewsArticleCollector.Article> articles = NewsArticleCollector.FEEDS.keySet()
+                .parallelStream()
+                .flatMap(domain -> collect(domain, keyword).stream())
+                .limit(MAX_AI_CALLS)
+                .toList();
+
         List<NewsScanResultItem> matches = new ArrayList<>();
-
-        for (DomainConfig config : domains) {
-            String domain = config.getDomain();
-            if (domain == null || domain.isBlank()) {
-                continue;
-            }
-
-            String sourceUrl = "https://" + domain;
-            Map<String, String> extracted = safeExtract(sourceUrl);
-            String title = extracted.getOrDefault("title", "");
-            String description = extracted.getOrDefault("description", "");
-            String pageText = extractPageText(sourceUrl, title, description);
-
-            if (!containsKeyword(pageText, keyword)) {
-                continue;
-            }
-
-            GeminiSentimentResult sentiment = geminiSentimentService.analyzeSentiment(keyword, title, description, sourceUrl);
-            matches.add(NewsScanResultItem.builder()
-                    .sourceDomain(domain)
-                    .sourceUrl(sourceUrl)
-                    .title(title)
-                    .description(description)
-                    .sentimentLabel(sentiment.getLabel())
-                    .sentimentScore(sentiment.getScore())
-                    .reason(sentiment.getReason())
-                    .build());
+        for (NewsArticleCollector.Article article : articles) {
+            matches.add(analyze(keyword, article));
         }
 
         return NewsScanResponse.builder()
@@ -75,63 +52,36 @@ public class NewsMonitoringService {
                 .build();
     }
 
-    private boolean containsKeyword(String text, String keyword) {
-        if (text == null || text.isBlank() || keyword == null || keyword.isBlank()) {
-            return false;
-        }
-
-        String normalizedText = normalizeText(text);
-        String normalizedKeyword = normalizeText(keyword);
-        return normalizedText.contains(normalizedKeyword);
-    }
-
-    private String normalizeText(String value) {
-        String normalized = Normalizer.normalize(value, Normalizer.Form.NFD);
-        normalized = normalized.replaceAll("\\p{M}+", "");
-        normalized = normalized.toLowerCase(Locale.ROOT);
-        normalized = normalized.replaceAll("[^\\p{L}\\p{N}\\s]", " ");
-        normalized = normalized.replaceAll("\\s+", " ").trim();
-        return normalized;
-    }
-
-    private String extractPageText(String sourceUrl, String title, String description) {
+    private NewsScanResultItem analyze(String keyword, NewsArticleCollector.Article article) {
+        NewsScanResultItem.NewsScanResultItemBuilder item = NewsScanResultItem.builder()
+                .sourceDomain(URI.create(article.url()).getHost())
+                .sourceUrl(article.url())
+                .title(article.title())
+                .description(article.relevantText());
         try {
-            Document doc = Jsoup.connect(sourceUrl).timeout(10000).get();
-            String text = doc.text();
-            if (text == null || text.isBlank()) {
-                text = title + " " + description;
-            }
-            return text;
+            GeminiSentimentResult sentiment = sentimentAnalyzer.analyzeSentiment(
+                    keyword, article.title(), article.relevantText(), article.url());
+            return item.sentimentLabel(sentiment.getLabel())
+                    .sentimentScore(sentiment.getScore())
+                    .reason(sentiment.getReason())
+                    .build();
+        } catch (IllegalStateException e) {
+            throw e;   // thiếu khóa Gemini: báo lỗi cho cả lần quét
+        } catch (RuntimeException e) {
+            // Một bài lỗi (ví dụ Gemini trả 429) không làm mất kết quả các bài khác
+            log.warn("Không chấm được cảm xúc bài {}: {}", article.url(), e.getMessage());
+            return item.sentimentLabel("unknown")
+                    .reason("Không phân tích được bài này: " + e.getMessage())
+                    .build();
+        }
+    }
+
+    private List<NewsArticleCollector.Article> collect(String domain, String keyword) {
+        try {
+            return articleCollector.collect(domain, keyword);
         } catch (Exception e) {
-            return title + " " + description;
-        }
-    }
-
-    private Map<String, String> safeExtract(String sourceUrl) {
-        try {
-            Map<String, String> extracted = scraperFacadeService.executeScraping(sourceUrl);
-            if (extracted == null) {
-                return fallbackExtract(sourceUrl);
-            }
-            return extracted;
-        } catch (Exception e) {
-            return fallbackExtract(sourceUrl);
-        }
-    }
-
-    private Map<String, String> fallbackExtract(String sourceUrl) {
-        try {
-            Document doc = Jsoup.connect(sourceUrl).timeout(10000).get();
-            String title = doc.title();
-            String description = doc.selectFirst("meta[name=description]") != null
-                    ? doc.selectFirst("meta[name=description]").attr("content")
-                    : "";
-            Map<String, String> data = new LinkedHashMap<>();
-            data.put("title", title);
-            data.put("description", description);
-            return data;
-        } catch (Exception ex) {
-            return Map.of("title", "", "description", "");
+            log.warn("Không đọc được RSS của {}: {}", domain, e.getMessage());
+            return List.of();
         }
     }
 }
