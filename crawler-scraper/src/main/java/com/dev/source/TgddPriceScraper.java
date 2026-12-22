@@ -4,6 +4,7 @@ import com.dev.dto.PriceResultResponse;
 import com.dev.dto.ScrapeEvidence;
 import com.dev.engine.PriceScraper;
 import com.dev.engine.StaticScraper;
+import com.dev.parser.MwgShownPrice;
 import com.dev.parser.StructuredPriceExtractor;
 import com.dev.parser.VietnamesePriceParser;
 import lombok.RequiredArgsConstructor;
@@ -57,7 +58,10 @@ public class TgddPriceScraper implements PriceScraper {
     }
 
     static PriceResultResponse parse(Document doc, String html) {
-        BigDecimal current = firstPrice(doc, CURRENT_PRICE);
+        BigDecimal current = MwgShownPrice.find(doc);
+        if (current == null) {
+            current = firstPrice(doc, CURRENT_PRICE);
+        }
         BigDecimal old = firstPrice(doc, OLD_PRICE);
         StructuredPriceExtractor.Offer structured = StructuredPriceExtractor.extract(doc);
 

@@ -1,10 +1,10 @@
 package com.dev.shopping;
 
 import com.dev.engine.ScrapeFailedException;
+import com.dev.parser.MwgShownPrice;
 import com.dev.shopping.ProductMatcher.Match;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.jsoup.nodes.Element;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -20,7 +20,6 @@ import java.util.regex.Pattern;
 abstract class MwgShoppingSource implements ShoppingSource {
 
     private static final Duration SKIP_DISCONTINUED = Duration.ofHours(24);
-    private static final Pattern PRICE = Pattern.compile("(\\d{1,3}(?:\\.\\d{3})+)\\s*[đ₫]");
     private static final Pattern SOLD = Pattern.compile("Đã bán\\s+([\\d.]+(?:,\\d+)?)\\s*(k|tr)?");
 
     private final ShoppingHttpClient http;
@@ -101,7 +100,7 @@ abstract class MwgShoppingSource implements ShoppingSource {
         for (JsonNode variant : page.product().path("hasVariant")) {
             inStock |= variant.path("offers").path("availability").asText().endsWith("InStock");
         }
-        BigDecimal price = shownPrice(page);
+        BigDecimal price = MwgShownPrice.find(page.document());
         if (price == null) {
             if (inStock) {
                 throw new ScrapeFailedException("Trang còn bán nhưng không đọc được giá: " + url, null);
@@ -113,17 +112,6 @@ abstract class MwgShoppingSource implements ShoppingSource {
                 spec.storageGb(), spec.ramGb(), spec.cpu(), spec.gpu(), spec.fiveG(), null, ItemCondition.NEW,
                 page.rating(), page.reviewCount(), sold(html), null, inStock,
                 displayName(), true, match == Match.EXACT));
-    }
-
-    /**
-     * Giá người mua thấy: ô "Tạm tính", hoặc dòng "Giá:" ở trang giới thiệu riêng. Không lấy giá JSON-LD: có sản phẩm ghi 34.170.000đ trong JSON-LD
-     * trong khi trang bán 31.990.000đ.
-     */
-    private static BigDecimal shownPrice(ProductPage page) {
-        Element label = page.document().selectFirst("div:matchesOwn(^Tạm tính$), span:matchesOwn(^Giá:$)");
-        Element value = label == null ? null : label.nextElementSibling();
-        Matcher m = PRICE.matcher(value == null ? "" : value.text());
-        return m.find() ? new BigDecimal(m.group(1).replace(".", "")) : null;
     }
 
     private static Integer sold(String html) {

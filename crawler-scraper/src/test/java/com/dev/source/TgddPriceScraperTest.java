@@ -63,6 +63,17 @@ class TgddPriceScraperTest {
     }
 
     @Test
+    void shownPriceWinsOverJsonLd() {
+        String jsonLd = """
+                <script type="application/ld+json">{"@type":"ProductGroup","name":"X","hasVariant":[{"@type":"Product",
+                "offers":{"@type":"Offer","price":34170000,"availability":"https://schema.org/InStock"}}]}</script>""";
+        assertEquals(new BigDecimal("31990000"), parse(jsonLd
+                + "<div><div>Tạm tính</div><div>31.990.000<!-- --> đ</div></div>").effectivePrice());
+        assertEquals(new BigDecimal("34990000"), parse(jsonLd
+                + "<p><span>Giá:</span><span>34.990.000₫</span></p>").effectivePrice());
+    }
+
+    @Test
     void detectsOutOfStock() {
         PriceResultResponse r = parse("""
                 <h1>X</h1><p class="box-price-present">1.000.000₫</p><div class="productstatus">Tạm hết hàng</div>""");
