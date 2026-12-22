@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
-/** Lưu ở PostgreSQL thay vì Redis để bản demo vẫn có dữ liệu cũ khi trang bán hàng chậm hoặc chặn. */
+/** Bản lưu lâu dài ở PostgreSQL, để bản demo vẫn có dữ liệu cũ khi trang bán hàng chậm hoặc chặn. */
 @Component
 @RequiredArgsConstructor
 public class JdbcShoppingCacheStore implements ShoppingCacheStore {

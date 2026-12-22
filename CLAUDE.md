@@ -8,7 +8,7 @@ Frontend nằm ở repo riêng (`crawler-web`), không thêm frontend vào repo 
 - `crawler-core`: entity, repository, DTO dùng chung. Không có servlet/security ở đây.
 - `crawler-multitenancy`: `TenantContext`, `TenantInterceptor` (đọc `X-Tenant-ID`), `TenantExecutionService` (chạy code trong schema tenant).
 - `crawler-scraper`: `PriceScraper` theo platform (`TIKI`, `TGDD`/`DMX`, ...), chọn qua `PriceScraperRegistry`; `PlatformDetector` đoán platform từ URL; fallback `GenericSelectorPriceScraper` đọc selector từ bảng `public.crawler_domain_config`. `DynamicScraper` dùng Playwright.
-- Tìm hàng cho người mua (`com.dev.shopping` trong `crawler-scraper`, `GET /api/v1/shopping/search`, không cần `X-Tenant-ID`): `ProductSpec` đọc tên sản phẩm, `ProductMatcher` quyết định có đúng sản phẩm không, `OfferComparer` gom theo phiên bản và chọn nơi mua. Thêm trang mới: thêm một bean `ShoppingSource`. Sửa cách ghép thì thêm tên thật vào `ProductMatcherTest` và tăng `CACHE_VERSION` trong `ShoppingSearchService`.
+- Tìm hàng cho người mua (`com.dev.shopping` trong `crawler-scraper`, `GET /api/v1/shopping/search`, không cần `X-Tenant-ID`): `ProductSpec` đọc tên sản phẩm, `ProductMatcher` quyết định có đúng sản phẩm không, `OfferComparer` gom theo phiên bản và chọn nơi mua. Kết quả tìm lưu ở Redis 30 phút và ở `public.shopping_cache` lâu dài; Redis tắt thì tự dùng PostgreSQL (`RedisFallback`). Thêm trang mới: thêm một bean `ShoppingSource`. Sửa cách ghép thì thêm tên thật vào `ProductMatcherTest` và tăng `CACHE_VERSION` trong `ShoppingSearchService`.
 - `crawler-scheduler`: Quartz (job store JDBC, bảng `QRTZ_*`). `crawler-notification`: outbox + sender TELEGRAM/ERP. `crawler-storage`: MinIO lưu evidence HTML. `crawler-ai`: Gemini sentiment.
 
 ## Đa tenant
