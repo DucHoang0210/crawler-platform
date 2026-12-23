@@ -38,7 +38,7 @@ Mọi API sau khi đăng nhập cần header `Authorization: Bearer <token>`; AP
 | Lập lịch | `POST /api/v1/price-monitor/{listingId}/schedule` |
 | Cảnh báo | `GET /api/v1/alerts` |
 | Selector theo domain | `GET/PUT /api/v1/domain-configs` `{domain, priceSelector, productNameSelector, dynamic}` |
-| Kênh thông báo | `POST /api/v1/webhooks` `{name, type: TELEGRAM or ERP, ...}` |
+| Kênh thông báo | `POST /api/v1/webhooks` `{name, type: TELEGRAM or ERP, ...}` (Telegram: gửi thử trước khi lưu), `POST /webhooks/{id}/test`, `DELETE /webhooks/{id}`, `POST /webhooks/telegram/chats` `{token}` để tìm chat ID |
 
 Sàn được hỗ trợ sẵn: `TIKI` (qua API JSON của Tiki), `TGDD` và `DMX` (HTML tĩnh). URL khác dùng `GENERIC`: đọc selector đã cấu hình, rồi JSON-LD / thẻ meta; nếu tải tĩnh không thấy giá thì thử bằng Playwright.
 

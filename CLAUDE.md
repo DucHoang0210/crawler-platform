@@ -32,5 +32,6 @@ Frontend nằm ở repo riêng (`crawler-web`), không thêm frontend vào repo 
 - TGDĐ và ĐMX: giá JSON-LD có lúc sai nên đọc giá hiện trên trang trước (`MwgShownPrice`). TGDĐ yêu cầu cách 5 giây giữa hai lần gọi (`crawler.shopping.tgdd-delay-ms`).
 - Lazada và TikTok Shop trả về bước xác minh chống bot: không cào, không tìm cách lách. Muốn có thì dùng API chính thức của sàn.
 - Tiki và TGDĐ chặn IP nước ngoài/datacenter: test crawl thật trên máy ở Việt Nam. Logic parse có unit test với fixture.
+- Telegram: gọi qua `TelegramClient` (token nằm trong URL nên lỗi phải viết lại, không log lỗi gốc). Thử không cần Telegram thật: đặt `CRAWLER_TELEGRAM_API_URL` tới server giả.
 - `platform = DEMO` cho giá giả lập khi không cần crawl thật.
 - File dùng LF. Commit message tiếng Anh, kiểu `fix: ...`, `feat: ...`.
