@@ -2,7 +2,9 @@ package com.dev.controller;
 
 import com.dev.config.OpenApiConfig;
 import com.dev.context.TenantContext;
+import com.dev.domain.WebhookConfig;
 import com.dev.dto.WebhookConfigRequest;
+import com.dev.notification.telegram.TelegramClient;
 import com.dev.service.TenantExecutionService;
 import com.dev.service.WebhookConfigService;
 import com.dev.service.WebhookDispatchExecutor;
@@ -16,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -33,6 +36,11 @@ public class WebhookController {
 
     private final WebhookDispatchExecutor
             dispatchExecutor;
+
+    private final TelegramClient telegramClient;
+
+    public record TelegramTokenRequest(String token) {
+    }
 
     @Operation(
             summary =
@@ -90,6 +98,28 @@ public class WebhookController {
                         webhookConfigService::getAll
                 )
         );
+    }
+
+    @Operation(summary = "Gửi một tin thử tới kênh Telegram đã lưu")
+    @PostMapping("/{id}/test")
+    public ResponseEntity<Void> test(@PathVariable Long id) {
+        // Chỉ đọc cấu hình trong transaction, gửi tin ở ngoài để không giữ kết nối database khi mạng chậm.
+        WebhookConfig config = tenantExecutionService.execute(
+                TenantContext.getCurrentTenant(), () -> webhookConfigService.getById(id));
+        webhookConfigService.sendTest(config);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
+        tenantExecutionService.execute(TenantContext.getCurrentTenant(), () -> webhookConfigService.delete(id));
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Tìm chat ID: các cuộc trò chuyện đã nhắn cho bot trong 24 giờ qua")
+    @PostMapping("/telegram/chats")
+    public List<TelegramClient.Chat> telegramChats(@RequestBody TelegramTokenRequest request) {
+        return telegramClient.findChats(request.token());
     }
 
     @Operation(

@@ -3,9 +3,9 @@ package com.dev.notification.sender;
 import com.dev.domain.WebhookConfig;
 import com.dev.dto.PriceAlertEvent;
 import com.dev.notification.AlertSender;
+import com.dev.notification.telegram.TelegramClient;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import org.springframework.web.reactive.function.client.WebClient;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -13,7 +13,6 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
-import java.util.Map;
 
 @Component
 @RequiredArgsConstructor
@@ -23,7 +22,7 @@ public class TelegramAlertSender
     private static final DateTimeFormatter TIME_FORMAT =
             DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 
-    private final WebClient.Builder webClientBuilder;
+    private final TelegramClient telegramClient;
 
     @Override
     public boolean supports(String type) {
@@ -36,27 +35,7 @@ public class TelegramAlertSender
             PriceAlertEvent event
     ) {
 
-        validateConfig(config);
-
-        String telegramUrl =
-                "https://api.telegram.org/bot"
-                        + config.getSecretKey()
-                        + "/sendMessage";
-
-        webClientBuilder
-                .build()
-                .post()
-                .uri(telegramUrl)
-                .bodyValue(
-                        Map.of(
-                                "chat_id", config.getDestination(),
-                                "text", buildMessage(event),
-                                "disable_web_page_preview", true
-                        )
-                )
-                .retrieve()
-                .toBodilessEntity()
-                .block();
+        telegramClient.sendMessage(config.getSecretKey(), config.getDestination(), buildMessage(event));
     }
 
     /**
@@ -144,24 +123,5 @@ public class TelegramAlertSender
 
     private static String nullToDash(String value) {
         return value == null || value.isBlank() ? "-" : value;
-    }
-
-    private void validateConfig(
-            WebhookConfig config
-    ) {
-
-        if (config.getSecretKey() == null
-                || config.getSecretKey().isBlank()) {
-            throw new IllegalArgumentException(
-                    "Telegram bot token is required"
-            );
-        }
-
-        if (config.getDestination() == null
-                || config.getDestination().isBlank()) {
-            throw new IllegalArgumentException(
-                    "Telegram chat id is required"
-            );
-        }
     }
 }
