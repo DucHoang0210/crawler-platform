@@ -32,6 +32,9 @@ public record SchedulePriceMonitorRequest(
 
         LocalTime timeOfDay,
 
+        /** Chỉ dùng cho HOURLY: 1, 2, 3, 4, 6, 8 hoặc 12. Bỏ trống là mỗi giờ. */
+        Integer intervalHours,
+
         // VD:
         // Asia/Ho_Chi_Minh
         String timezone

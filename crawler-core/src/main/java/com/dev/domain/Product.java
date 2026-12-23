@@ -73,6 +73,32 @@ public class Product {
     private LocalDateTime updatedAt;
 
 
+    /** true: mỗi lần cào sẽ tự tìm sản phẩm này trên mọi trang bán hàng hỗ trợ. */
+    @Column(name = "auto_scan", nullable = false)
+    @Builder.Default
+    private boolean autoScan = true;
+
+    /** NEW hoặc USED. */
+    @Column(name = "item_condition", nullable = false, length = 10)
+    @Builder.Default
+    private String itemCondition = "NEW";
+
+    /** Nhãn phiên bản đang so sánh; null khi chưa chọn. */
+    @Column(name = "compared_version")
+    private String comparedVersion;
+
+    /** Lịch sử giá của các trang tự tìm trước mốc này thuộc phiên bản khác. */
+    @Column(name = "tracking_since")
+    private LocalDateTime trackingSince;
+
+    @Column(name = "last_scanned_at")
+    private LocalDateTime lastScannedAt;
+
+    /** Điều người dùng cần biết về lần cào gần nhất, null nếu ổn. */
+    @Column(name = "last_scan_message")
+    private String lastScanMessage;
+
+
     @PrePersist
     protected void onCreate() {
 

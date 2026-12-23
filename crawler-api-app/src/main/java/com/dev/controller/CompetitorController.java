@@ -4,6 +4,7 @@ import com.dev.context.TenantContext;
 import com.dev.dto.CompetitorResponse;
 import com.dev.dto.CreateCompetitorRequest;
 import com.dev.dto.UpdateCompetitorRequest;
+import com.dev.scheduler.MonitorTarget;
 import com.dev.scheduler.PriceMonitorScheduler;
 
 import com.dev.service.CompetitorService;
@@ -124,6 +125,6 @@ public class CompetitorController {
                 }
         );
 
-        priceMonitorScheduler.cancel(tenantId, id);
+        priceMonitorScheduler.cancel(tenantId, MonitorTarget.listing(id));
     }
 }

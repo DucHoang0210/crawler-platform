@@ -2,9 +2,11 @@ package com.dev.service;
 
 import com.dev.domain.CompetitorListing;
 import com.dev.domain.PriceAlert;
+import com.dev.domain.Product;
 import com.dev.dto.PriceAlertResponse;
 import com.dev.repository.CompetitorListingRepository;
 import com.dev.repository.PriceAlertRepository;
+import com.dev.repository.ProductRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -21,6 +23,8 @@ public class AlertService {
 
     private final CompetitorListingRepository
             competitorListingRepository;
+
+    private final ProductRepository productRepository;
 
 
     public List<PriceAlertResponse> findAll() {
@@ -64,6 +68,10 @@ public class AlertService {
                 alert.getCompetitorListingId(),
 
                 alert.getPriceSnapshotId(),
+
+                listing.getProductId(),
+
+                productRepository.findById(listing.getProductId()).map(Product::getProductName).orElse(null),
 
                 listing.getPlatform(),
 

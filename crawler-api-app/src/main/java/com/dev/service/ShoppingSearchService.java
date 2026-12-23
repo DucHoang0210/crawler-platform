@@ -74,25 +74,40 @@ public class ShoppingSearchService {
     private record Outcome(SourceReport report, List<Offer> offers) {
     }
 
-    /** @param condition null thì đọc từ câu tìm kiếm ("iphone 15 cũ"), không ghi gì là máy mới */
-    public ShoppingSearchResponse search(String text, ItemCondition condition) {
+    /** Vì sao không tìm được theo câu này, null nếu tìm được. */
+    public static String problem(String text) {
         if (text == null || text.isBlank()) {
-            throw new IllegalArgumentException("Hãy nhập tên sản phẩm muốn mua");
+            return "Hãy nhập tên sản phẩm muốn mua";
         }
         if (text.length() > MAX_QUERY_LENGTH) {
-            throw new IllegalArgumentException("Tên sản phẩm dài quá " + MAX_QUERY_LENGTH + " ký tự");
+            return "Tên sản phẩm dài quá " + MAX_QUERY_LENGTH + " ký tự";
         }
         ProductSpec query = ProductSpec.parse(text);
         if (query.accessory()) {
-            throw new IllegalArgumentException("Hiện chỉ hỗ trợ điện thoại và laptop, chưa có phụ kiện và thiết bị khác");
+            return "Hiện chỉ hỗ trợ điện thoại và laptop, chưa có phụ kiện và thiết bị khác";
         }
         if (!query.specificEnough()) {
-            throw new IllegalArgumentException("Hãy nhập rõ dòng máy, ví dụ \"iPhone 15 128GB\" hoặc \"MacBook Air M4\"");
+            return "Hãy nhập rõ dòng máy, ví dụ \"iPhone 15 128GB\" hoặc \"MacBook Air M4\"";
         }
+        return null;
+    }
+
+    public ShoppingSearchResponse search(String text, ItemCondition condition) {
+        return search(text, condition, FRESH);
+    }
+
+    /** @param condition null thì đọc từ câu tìm kiếm ("iphone 15 cũ"), không ghi gì là máy mới
+     *  @param maxAge kết quả đã lưu cũ hơn mức này thì hỏi lại trang */
+    public ShoppingSearchResponse search(String text, ItemCondition condition, Duration maxAge) {
+        String problem = problem(text);
+        if (problem != null) {
+            throw new IllegalArgumentException(problem);
+        }
+        ProductSpec query = ProductSpec.parse(text);
         ItemCondition wanted = condition != null ? condition : query.condition();
 
         List<CompletableFuture<Outcome>> running = sources.stream()
-                .map(source -> CompletableFuture.supplyAsync(() -> searchOne(source, query, wanted), SEARCHERS))
+                .map(source -> CompletableFuture.supplyAsync(() -> searchOne(source, query, wanted, maxAge), SEARCHERS))
                 .toList();
         List<Outcome> outcomes = running.stream().map(CompletableFuture::join).toList();
 
@@ -115,12 +130,12 @@ public class ShoppingSearchService {
     public record Shop(String code, String name, String domain) {
     }
 
-    private Outcome searchOne(ShoppingSource source, ProductSpec query, ItemCondition condition) {
+    private Outcome searchOne(ShoppingSource source, ProductSpec query, ItemCondition condition, Duration maxAge) {
         String key = String.join("|", "search", CACHE_VERSION, source.code(), condition.name(), query.type().name(),
                 String.valueOf(query.brand()), String.join(" ", query.modelTokens()), String.valueOf(query.storageGb()),
                 String.valueOf(query.ramGb()), String.valueOf(query.cpu()), String.valueOf(query.gpu()), String.valueOf(query.fiveG()));
         Optional<ShoppingCacheStore.Entry> saved = cache.get(key);
-        if (saved.isPresent() && saved.get().fetchedAt().isAfter(Instant.now().minus(FRESH))) {
+        if (saved.isPresent() && saved.get().fetchedAt().isAfter(Instant.now().minus(maxAge))) {
             SourceResult result = read(saved.get().payload());
             if (result != null) {
                 return outcome(source, SourceStatus.CACHED, result, saved.get().fetchedAt(), null);

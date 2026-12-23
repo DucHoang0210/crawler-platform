@@ -201,13 +201,7 @@ public class CompetitorService {
             // nếu giữ lại lần crawl tới sẽ báo giảm/tăng giá sai.
             listing.setExternalProductId(null);
             listing.setSellerName(null);
-            listing.setLastRegularPrice(null);
-            listing.setLastSalePrice(null);
-            listing.setLastEffectivePrice(null);
-            listing.setLastInStock(null);
-            listing.setLastCrawledAt(null);
-            listing.setLastCrawlStatus(null);
-            listing.setLastError(null);
+            listing.forgetLastResult();
         }
 
         listing.setProductUrl(newUrl);
@@ -265,7 +259,17 @@ public class CompetitorService {
 
                 listing.getLastEffectivePrice(),
 
-                listing.getActive()
+                listing.getActive(),
+                listing.isAutoTracked(),
+                listing.getOfferName(),
+                listing.getImageUrl(),
+                listing.getLastInStock(),
+                listing.getRating(),
+                listing.getReviewCount(),
+                listing.getSoldCount(),
+                listing.getLastCrawledAt(),
+                listing.getLastCrawlStatus(),
+                listing.getLastError()
         );
     }
 }

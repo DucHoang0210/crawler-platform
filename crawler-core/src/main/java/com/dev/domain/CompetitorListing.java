@@ -116,6 +116,38 @@ public class CompetitorListing {
     private Boolean active;
 
 
+    /** true: app tự tìm thấy khi cào sản phẩm; false: người dùng tự dán URL. */
+    @Column(name = "auto_tracked", nullable = false)
+    private boolean autoTracked;
+
+    @Column(name = "offer_name")
+    private String offerName;
+
+    @Column(name = "image_url")
+    private String imageUrl;
+
+    @Column(name = "rating")
+    private BigDecimal rating;
+
+    @Column(name = "review_count")
+    private Integer reviewCount;
+
+    @Column(name = "sold_count")
+    private Integer soldCount;
+
+
+    /** Quên giá đã đọc, để lần cào tới không báo tăng/giảm giá so với một sản phẩm khác. */
+    public void forgetLastResult() {
+        lastRegularPrice = null;
+        lastSalePrice = null;
+        lastEffectivePrice = null;
+        lastInStock = null;
+        lastCrawledAt = null;
+        lastCrawlStatus = null;
+        lastError = null;
+    }
+
+
     @PrePersist
     protected void onCreate() {
 

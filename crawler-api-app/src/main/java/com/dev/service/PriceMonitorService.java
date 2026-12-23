@@ -106,6 +106,18 @@ public class PriceMonitorService {
             return;
         }
 
+        Product product = productRepository.findById(listing.getProductId()).orElse(null);
+        record(listing, product, result, true);
+    }
+
+    /**
+     * Lưu một giá vừa đọc được và tạo cảnh báo nếu cần.
+     *
+     * @param undercutAlert false thì không báo "đối thủ rẻ hơn giá của mình" cho lần đọc này
+     */
+    @Transactional
+    public void record(CompetitorListing listing, Product product, PriceResultResponse result, boolean undercutAlert) {
+
         // =========================================
         // 4. Trạng thái trước khi cập nhật
         // =========================================
@@ -155,7 +167,6 @@ public class PriceMonitorService {
                 ? listing.getAlertThresholdPercent()
                 : DEFAULT_THRESHOLD;
 
-        Product product = productRepository.findById(listing.getProductId()).orElse(null);
         BigDecimal ownPrice = product != null ? product.getOwnPrice() : null;
 
         List<AlertCandidate> candidates = new ArrayList<>();
@@ -175,7 +186,7 @@ public class PriceMonitorService {
 
         // 7.2 Đối thủ rẻ hơn giá của mình vượt ngưỡng
         BigDecimal undercut = percentBelow(ownPrice, newPrice);
-        if (ownPrice != null && undercut.compareTo(threshold) >= 0) {
+        if (undercutAlert && ownPrice != null && undercut.compareTo(threshold) >= 0) {
             candidates.add(new AlertCandidate(UNDERCUT_OWN_PRICE, ownPrice, newPrice, undercut));
         }
 

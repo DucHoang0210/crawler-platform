@@ -11,6 +11,10 @@ public record PriceAlertResponse(
 
         Long snapshotId,
 
+        Long productId,
+
+        String productName,
+
         String platform,
 
         String competitorName,

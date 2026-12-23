@@ -3,15 +3,16 @@ package com.dev.controller;
 import com.dev.context.TenantContext;
 
 import com.dev.domain.PriceMonitorScheduleMode;
-import com.dev.domain.RecurrenceType;
 import com.dev.dto.SchedulePriceMonitorRequest;
 import com.dev.domain.PriceSnapshot;
 import com.dev.exception.RateLimitExceededException;
 import com.dev.repository.PriceSnapshotRepository;
 
+import com.dev.scheduler.MonitorTarget;
 import com.dev.scheduler.PriceMonitorScheduler;
 
 import com.dev.service.PriceMonitorJobExecutor;
+import com.dev.service.PriceScheduleService;
 import com.dev.service.RateLimitService;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -21,10 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.List;
-import java.time.temporal.ChronoUnit;
 import java.util.Map;
 
 
@@ -40,6 +38,8 @@ public class PriceMonitorController {
 
     private final PriceMonitorScheduler
             scheduler;
+
+    private final PriceScheduleService priceScheduleService;
 
     private final RateLimitService rateLimitService;
 
@@ -159,347 +159,24 @@ public class PriceMonitorController {
 
 
         if (request.mode() == null) {
-
-            throw new IllegalArgumentException(
-                    "Schedule mode is required"
-            );
+            throw new IllegalArgumentException("Schedule mode is required");
         }
 
-
-        String timezone =
-                request.timezone() == null
-                        ||
-                        request.timezone()
-                                .isBlank()
-
-                        ? "Asia/Ho_Chi_Minh"
-
-                        : request.timezone();
-
-
-        ZoneId zoneId =
-                ZoneId.of(
-                        timezone
-                );
-
-
-        ZonedDateTime now =
-                ZonedDateTime.now(
-                        zoneId
-                );
-
-
-        // =====================================================
-        // RUN NOW
-        // =====================================================
-
-        if (
-                request.mode()
-                        ==
-                        PriceMonitorScheduleMode.RUN_NOW
-        ) {
-
-            /*
-             * Không schedule qua Quartz.
-             *
-             * Quan trọng:
-             * Không xóa recurring schedule đang tồn tại.
-             */
-            executor.execute(
-                    schemaName,
-                    listingId
-            );
-
-
-            return ResponseEntity.ok(
-                    Map.of(
-                            "mode",
-                            "RUN_NOW",
-
-                            "executed",
-                            true,
-
-                            "listingId",
-                            listingId
-                    )
-            );
+        if (request.mode() == PriceMonitorScheduleMode.RUN_NOW) {
+            // Chạy ngay, không đụng tới lịch đang có
+            executor.execute(schemaName, listingId);
+            return ResponseEntity.ok(Map.of("mode", "RUN_NOW", "executed", true, "listingId", listingId));
         }
 
-
-        // =====================================================
-        // RUN ONCE
-        // =====================================================
-
-        if (
-                request.mode()
-                        ==
-                        PriceMonitorScheduleMode.RUN_ONCE
-        ) {
-
-            if (
-                    request.runAt()
-                            == null
-            ) {
-
-                throw new IllegalArgumentException(
-                        "runAt is required for RUN_ONCE"
-                );
-            }
-
-
-            ZonedDateTime runAt =
-                    request
-                            .runAt()
-                            .atZone(
-                                    zoneId
-                            );
-
-
-            if (
-                    !runAt.isAfter(
-                            now
-                    )
-            ) {
-
-                throw new IllegalArgumentException(
-                        "runAt must be in the future"
-                );
-            }
-
-
-            scheduler.scheduleOnce(
-                    tenantId,
-                    schemaName,
-                    listingId,
-                    runAt
-            );
-
-
-            return ResponseEntity.ok(
-                    Map.of(
-                            "mode",
-                            "RUN_ONCE",
-
-                            "scheduled",
-                            true,
-
-                            "listingId",
-                            listingId,
-
-                            "runAt",
-                            request
-                                    .runAt()
-                                    .toString(),
-
-                            "timezone",
-                            timezone
-                    )
-            );
-        }
-
-
-        // =====================================================
-        // RECURRING
-        // =====================================================
-
-        if (
-                request.mode()
-                        ==
-                        PriceMonitorScheduleMode.RECURRING
-        ) {
-
-            if (
-                    request.startAt()
-                            == null
-                            ||
-                            request.endAt()
-                                    == null
-            ) {
-
-                throw new IllegalArgumentException(
-                        "startAt and endAt are required"
-                );
-            }
-
-
-            ZonedDateTime startAt =
-                    request
-                            .startAt()
-                            .atZone(
-                                    zoneId
-                            );
-
-
-            ZonedDateTime endAt =
-                    request
-                            .endAt()
-                            .atZone(
-                                    zoneId
-                            );
-
-
-            if (
-                    startAt.isBefore(
-                            // Form chọn giờ theo phút, nên phút hiện tại vẫn hợp lệ
-                            now.truncatedTo(ChronoUnit.MINUTES)
-                    )
-            ) {
-
-                throw new IllegalArgumentException(
-                        "startAt must not be in the past"
-                );
-            }
-
-
-            if (
-                    !endAt.isAfter(
-                            startAt
-                    )
-            ) {
-
-                throw new IllegalArgumentException(
-                        "endAt must be after startAt"
-                );
-            }
-
-
-            if (
-                    request.timeOfDay()
-                            == null
-            ) {
-
-                throw new IllegalArgumentException(
-                        "timeOfDay is required"
-                );
-            }
-
-
-            if (
-                    request.recurrenceType()
-                            == null
-            ) {
-
-                throw new IllegalArgumentException(
-                        "recurrenceType is required"
-                );
-            }
-
-            // ===============================================
-            // DAILY
-            // ===============================================
-
-            if (
-                    request.recurrenceType()
-                            ==
-                            RecurrenceType.DAILY
-            ) {
-
-                scheduler.scheduleDaily(
-                        tenantId,
-                        schemaName,
-                        listingId,
-
-                        startAt,
-                        endAt,
-
-                        request.timeOfDay(),
-
-                        zoneId
-                );
-            }
-
-            // ===============================================
-            // WEEKLY
-            // ===============================================
-
-            if (
-                    request.recurrenceType()
-                            ==
-                            RecurrenceType.WEEKLY
-            ) {
-
-                scheduler.scheduleWeekly(
-                        tenantId,
-                        schemaName,
-                        listingId,
-
-                        startAt,
-                        endAt,
-
-                        request.daysOfWeek(),
-
-                        request.timeOfDay(),
-
-                        zoneId
-                );
-            }
-
-
-            // ===============================================
-            // MONTHLY
-            // ======================================
-            // =========
-
-            else if (
-                    request.recurrenceType()
-                            ==
-                            RecurrenceType.MONTHLY
-            ) {
-
-                if (
-                        request.dayOfMonth()
-                                == null
-                ) {
-
-                    throw new IllegalArgumentException(
-                            "dayOfMonth is required for MONTHLY schedule"
-                    );
-                }
-
-
-                scheduler.scheduleMonthly(
-                        tenantId,
-                        schemaName,
-                        listingId,
-
-                        startAt,
-                        endAt,
-
-                        request.dayOfMonth(),
-
-                        request.timeOfDay(),
-
-                        zoneId
-                );
-            }
-
-
-            return ResponseEntity.ok(
-                    Map.of(
-                            "mode",
-                            "RECURRING",
-
-                            "recurrenceType",
-                            request
-                                    .recurrenceType()
-                                    .name(),
-
-                            "scheduled",
-                            true,
-
-                            "listingId",
-                            listingId,
-
-                            "timezone",
-                            timezone
-                    )
-            );
-        }
-
-
-        throw new IllegalArgumentException(
-                "Unsupported schedule mode"
-        );
+        String timezone = priceScheduleService.schedule(
+                tenantId, schemaName, MonitorTarget.listing(listingId), request);
+
+        return ResponseEntity.ok(Map.of(
+                "mode", request.mode().name(),
+                "scheduled", true,
+                "listingId", listingId,
+                "timezone", timezone
+        ));
     }
 
 
@@ -526,10 +203,7 @@ public class PriceMonitorController {
 
 
         boolean cancelled =
-                scheduler.cancel(
-                        tenantId,
-                        listingId
-                );
+                scheduler.cancel(tenantId, MonitorTarget.listing(listingId));
 
 
         return ResponseEntity.ok(

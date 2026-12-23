@@ -53,10 +53,20 @@ public class PriceMonitorLockService {
             Long listingId
     ) {
 
+        return tryLock(schemaName, String.valueOf(listingId), Duration.ofMinutes(2));
+    }
+
+    /** @param target tên thứ cần khóa, duy nhất trong tenant */
+    public String tryLock(
+            String schemaName,
+            String target,
+            Duration ttl
+    ) {
+
         String key =
                 buildKey(
                         schemaName,
-                        listingId
+                        target
                 );
 
 
@@ -71,9 +81,7 @@ public class PriceMonitorLockService {
                         .setIfAbsent(
                                 key,
                                 lockToken,
-                                Duration.ofMinutes(
-                                        2
-                                )
+                                ttl
                         );
 
 
@@ -101,12 +109,21 @@ public class PriceMonitorLockService {
             String lockToken
     ) {
 
+        unlock(schemaName, String.valueOf(listingId), lockToken);
+    }
+
+    public void unlock(
+            String schemaName,
+            String target,
+            String lockToken
+    ) {
+
         redisTemplate.execute(
                 UNLOCK_SCRIPT,
                 Collections.singletonList(
                         buildKey(
                                 schemaName,
-                                listingId
+                                target
                         )
                 ),
                 lockToken
@@ -116,13 +133,13 @@ public class PriceMonitorLockService {
 
     private String buildKey(
             String schemaName,
-            Long listingId
+            String target
     ) {
 
         return keyPrefix
                 + ":lock:price-monitor:"
                 + schemaName
                 + ":"
-                + listingId;
+                + target;
     }
 }

@@ -6,6 +6,7 @@ import com.dev.dto.CreateProductRequest;
 import com.dev.dto.CompetitorResponse;
 import com.dev.dto.ProductResponse;
 import com.dev.dto.UpdateProductRequest;
+import com.dev.scheduler.MonitorTarget;
 import com.dev.scheduler.PriceMonitorScheduler;
 import com.dev.service.CompetitorService;
 import com.dev.service.ProductService;
@@ -137,7 +138,8 @@ public class ProductController {
                 }
         );
 
-        listingIds.forEach(listingId -> priceMonitorScheduler.cancel(tenantId, listingId));
+        priceMonitorScheduler.cancel(tenantId, MonitorTarget.product(id));
+        listingIds.forEach(listingId -> priceMonitorScheduler.cancel(tenantId, MonitorTarget.listing(listingId)));
     }
 
 

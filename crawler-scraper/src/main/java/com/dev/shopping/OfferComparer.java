@@ -6,8 +6,10 @@ import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -122,6 +124,15 @@ public final class OfferComparer {
                 .toList();
         Version v = bucket.version;
         return new OfferGroup(v.label(), v.storage(), v.ram(), v.cpu(), v.condition(), compared);
+    }
+
+    /** Mỗi trang một nơi bán đại diện, theo mã trang: còn hàng trước, rồi rẻ nhất; bỏ giá thấp bất thường. */
+    public static Map<String, Offer> bestPerShop(OfferGroup group) {
+        List<Offer> offers = group.offers().stream().map(ComparedOffer::offer).toList();
+        BigDecimal median = offers.get(offers.size() / 2).price(); // nhóm đã xếp theo giá
+        Map<String, Offer> best = new LinkedHashMap<>();
+        offers.stream().filter(o -> !suspicious(o, median)).forEach(o -> best.merge(o.source(), o, Offer::better));
+        return best;
     }
 
     private static boolean suspicious(Offer offer, BigDecimal median) {
